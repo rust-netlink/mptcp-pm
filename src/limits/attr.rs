@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    append_bytes, append_u32, parse_u32, DecodeError, DefaultNla, EncodeError,
-    ErrorContext, Nla, NlaBuffer, Parseable,
+    append_bytes, append_u32, parse_u32, DecodeError, DefaultNla, EmitWriter,
+    EncodeError, ErrorContext, Nla, NlaBuffer, Parseable,
 };
 
 const MPTCP_PM_ATTR_RCV_ADD_ADDRS: u16 = 2;
@@ -24,7 +24,7 @@ impl Nla for MptcpPathManagerLimitsAttr {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::RcvAddAddrs(d) | Self::Subflows(d) => append_u32(out, *d),
             Self::Other(attr) => append_bytes(out, attr.value()),
@@ -36,7 +36,7 @@ impl Nla for MptcpPathManagerLimitsAttr {
 impl<'a> Parseable<NlaBuffer<'a>> for MptcpPathManagerLimitsAttr {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MPTCP_PM_ATTR_RCV_ADD_ADDRS => Self::RcvAddAddrs(
                 parse_u32(payload)
                     .context("Invalid MPTCP_PM_ATTR_RCV_ADD_ADDRS value")?,

@@ -4,8 +4,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use netlink_packet_core::{
     append_bytes, append_i32, append_u16, append_u32, parse_i32, parse_ip,
-    parse_u16, parse_u32, parse_u8, DecodeError, DefaultNla, EncodeError,
-    ErrorContext, Nla, NlaBuffer, Parseable,
+    parse_u16, parse_u32, parse_u8, DecodeError, DefaultNla, EmitWriter,
+    EncodeError, ErrorContext, Nla, NlaBuffer, Parseable,
 };
 
 const MPTCP_PM_ADDR_ATTR_FAMILY: u16 = 1;
@@ -110,7 +110,7 @@ impl Nla for MptcpPathManagerAddressAttr {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Family(d) | Self::Port(d) => append_u16(out, *d),
             Self::Addr4(i) => append_bytes(out, &i.octets()),
@@ -133,7 +133,7 @@ impl Nla for MptcpPathManagerAddressAttr {
 impl<'a> Parseable<NlaBuffer<'a>> for MptcpPathManagerAddressAttr {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MPTCP_PM_ADDR_ATTR_FAMILY => {
                 let err_msg = format!("Invalid MPTCP_PM_ADDR_ATTR_FAMILY value {payload:?}");
                 Self::Family(parse_u16(payload).context(err_msg)?)

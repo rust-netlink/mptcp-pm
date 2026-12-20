@@ -12,7 +12,7 @@ pub use address::{
     MptcpPathManagerAddressAttr, MptcpPathManagerAddressAttrFlag,
     MptcpPathManagerAddressGetRequest, MptcpPathManagerAddressHandle,
 };
-#[cfg(feature = "tokio_socket")]
+#[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 pub use connection::new_connection;
 pub use connection::new_connection_with_socket;
 pub use error::MptcpPathManagerError;

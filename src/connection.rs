@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: MIT
 
-use futures::channel::mpsc::UnboundedReceiver;
 use genetlink::{GenetlinkError, RawGenlMessage};
-use netlink_packet_core::NetlinkMessage;
-use netlink_proto::Connection;
-use netlink_sys::{AsyncSocket, SocketAddr};
+use netlink_proto::{Connection, NetlinkUnsolicitedStream};
+use netlink_sys::AsyncSocket;
 
 use crate::MptcpPathManagerHandle;
 
-#[cfg(feature = "tokio_socket")]
+#[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 #[allow(clippy::type_complexity)]
 pub fn new_connection() -> Result<
     (
         Connection<RawGenlMessage>,
         MptcpPathManagerHandle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     GenetlinkError,
 > {
@@ -26,7 +24,7 @@ pub fn new_connection_with_socket<S>() -> Result<
     (
         Connection<RawGenlMessage, S>,
         MptcpPathManagerHandle,
-        UnboundedReceiver<(NetlinkMessage<RawGenlMessage>, SocketAddr)>,
+        NetlinkUnsolicitedStream<RawGenlMessage>,
     ),
     GenetlinkError,
 >

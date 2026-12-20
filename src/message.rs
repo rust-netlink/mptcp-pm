@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    append_bytes, DecodeError, DefaultNla, Emitable, EncodeError, ErrorContext,
-    Nla, NlasIterator, Parseable, ParseableParametrized,
+    append_bytes, DecodeError, DefaultNla, EmitWriter, Emitable, EncodeError,
+    ErrorContext, Nla, NlasIterator, Parseable, ParseableParametrized,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
@@ -48,7 +48,7 @@ impl Nla for MptcpPathManagerAttr {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Address(attr) => attr.emit_value(out)?,
             Self::Limits(attr) => attr.emit_value(out)?,
@@ -69,7 +69,7 @@ impl GenlFamily for MptcpPathManagerMessage {
         "mptcp_pm"
     }
 
-    fn version(&self) -> u8 {
+    fn outbound_version() -> u8 {
         1
     }
 
@@ -95,15 +95,15 @@ impl MptcpPathManagerMessage {
 }
 
 impl Emitable for MptcpPathManagerMessage {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        self.nlas.as_slice().emit(out)
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
+        self.nlas.as_slice().emit_nested(out)
     }
 }
 
 fn parse_nlas(buffer: &[u8]) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
     let mut nlas = Vec::new();
     for nla in NlasIterator::new(buffer)? {
-        match nla.kind() {
+        match nla.kind_bare() {
             MPTCP_PM_ATTR_ADDR => {
                 for addr_nla in NlasIterator::new(nla.value())? {
                     nlas.push(MptcpPathManagerAttr::Address(

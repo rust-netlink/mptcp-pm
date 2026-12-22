@@ -7,6 +7,8 @@ mod handle;
 mod limits;
 mod macros;
 mod message;
+#[cfg(test)]
+mod tests;
 
 pub use address::{
     MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,

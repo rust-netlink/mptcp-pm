@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
+#[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 use futures::stream::TryStreamExt;
 
+#[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 fn main() {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_io()
@@ -10,6 +12,10 @@ fn main() {
     rt.block_on(get_addresses());
 }
 
+#[cfg(not(any(feature = "tokio_socket", feature = "async_io_socket")))]
+fn main() {}
+
+#[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 async fn get_addresses() {
     let (connection, handle, _) = mptcp_pm::new_connection().unwrap();
     tokio::spawn(connection);

@@ -2,6 +2,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use bitflags::bitflags;
 use netlink_packet_core::{
     append_bytes, append_i32, append_u16, append_u32, parse_i32, parse_ip,
     parse_u16, parse_u32, parse_u8, DecodeError, DefaultNla, EmitWriter,
@@ -21,66 +22,34 @@ const MPTCP_PM_ADDR_FLAG_SUBFLOW: u32 = 1 << 1;
 const MPTCP_PM_ADDR_FLAG_BACKUP: u32 = 1 << 2;
 const MPTCP_PM_ADDR_FLAG_FULLMESH: u32 = 1 << 3;
 const MPTCP_PM_ADDR_FLAG_IMPLICIT: u32 = 1 << 4;
+const MPTCP_PM_ADDR_FLAG_LAMINAR: u32 = 1 << 5;
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub enum MptcpPathManagerAddressAttrFlag {
-    Signal,
-    Subflow,
-    Backup,
-    Fullmesh,
-    Implicit,
-    Other(u32),
+bitflags! {
+    /// Flags carried by `MPTCP_PM_ADDR_ATTR_FLAGS`.
+    ///
+    /// Unknown bits are retained when parsing and are emitted unchanged.
+    #[derive(Debug, PartialEq, Eq, Clone, Copy, Default, Hash)]
+    #[non_exhaustive]
+    pub struct MptcpPathManagerAddressFlags: u32 {
+        const Signal = MPTCP_PM_ADDR_FLAG_SIGNAL;
+        const Subflow = MPTCP_PM_ADDR_FLAG_SUBFLOW;
+        const Backup = MPTCP_PM_ADDR_FLAG_BACKUP;
+        const Fullmesh = MPTCP_PM_ADDR_FLAG_FULLMESH;
+        const Implicit = MPTCP_PM_ADDR_FLAG_IMPLICIT;
+        const Laminar = MPTCP_PM_ADDR_FLAG_LAMINAR;
+        const _ = !0;
+    }
 }
 
-fn u32_to_vec_flags(value: u32) -> Vec<MptcpPathManagerAddressAttrFlag> {
-    let mut ret = Vec::new();
-    let mut found = 0u32;
-    if (value & MPTCP_PM_ADDR_FLAG_SIGNAL) > 0 {
-        found += MPTCP_PM_ADDR_FLAG_SIGNAL;
-        ret.push(MptcpPathManagerAddressAttrFlag::Signal);
+impl From<u32> for MptcpPathManagerAddressFlags {
+    fn from(value: u32) -> Self {
+        Self::from_bits_retain(value)
     }
-    if (value & MPTCP_PM_ADDR_FLAG_SUBFLOW) > 0 {
-        found += MPTCP_PM_ADDR_FLAG_SUBFLOW;
-        ret.push(MptcpPathManagerAddressAttrFlag::Subflow);
-    }
-    if (value & MPTCP_PM_ADDR_FLAG_BACKUP) > 0 {
-        found += MPTCP_PM_ADDR_FLAG_BACKUP;
-        ret.push(MptcpPathManagerAddressAttrFlag::Backup);
-    }
-    if (value & MPTCP_PM_ADDR_FLAG_FULLMESH) > 0 {
-        found += MPTCP_PM_ADDR_FLAG_FULLMESH;
-        ret.push(MptcpPathManagerAddressAttrFlag::Fullmesh);
-    }
-    if (value & MPTCP_PM_ADDR_FLAG_IMPLICIT) > 0 {
-        found += MPTCP_PM_ADDR_FLAG_IMPLICIT;
-        ret.push(MptcpPathManagerAddressAttrFlag::Implicit);
-    }
-    if (value - found) > 0 {
-        ret.push(MptcpPathManagerAddressAttrFlag::Other(value - found));
-    }
-    ret
 }
 
-impl From<&MptcpPathManagerAddressAttrFlag> for u32 {
-    fn from(v: &MptcpPathManagerAddressAttrFlag) -> u32 {
-        match v {
-            MptcpPathManagerAddressAttrFlag::Signal => {
-                MPTCP_PM_ADDR_FLAG_SIGNAL
-            }
-            MptcpPathManagerAddressAttrFlag::Subflow => {
-                MPTCP_PM_ADDR_FLAG_SUBFLOW
-            }
-            MptcpPathManagerAddressAttrFlag::Backup => {
-                MPTCP_PM_ADDR_FLAG_BACKUP
-            }
-            MptcpPathManagerAddressAttrFlag::Fullmesh => {
-                MPTCP_PM_ADDR_FLAG_FULLMESH
-            }
-            MptcpPathManagerAddressAttrFlag::Implicit => {
-                MPTCP_PM_ADDR_FLAG_IMPLICIT
-            }
-            MptcpPathManagerAddressAttrFlag::Other(d) => *d,
-        }
+impl From<MptcpPathManagerAddressFlags> for u32 {
+    fn from(value: MptcpPathManagerAddressFlags) -> Self {
+        value.bits()
     }
 }
 
@@ -91,7 +60,7 @@ pub enum MptcpPathManagerAddressAttr {
     Addr4(Ipv4Addr),
     Addr6(Ipv6Addr),
     Port(u16),
-    Flags(Vec<MptcpPathManagerAddressAttrFlag>),
+    Flags(MptcpPathManagerAddressFlags),
     IfIndex(i32),
     Other(DefaultNla),
 }
@@ -116,13 +85,7 @@ impl Nla for MptcpPathManagerAddressAttr {
             Self::Addr4(i) => append_bytes(out, &i.octets()),
             Self::Addr6(i) => append_bytes(out, &i.octets()),
             Self::Id(d) => out.push(*d),
-            Self::Flags(flags) => {
-                let mut value = 0u32;
-                for flag in flags {
-                    value += u32::from(flag);
-                }
-                append_u32(out, value)
-            }
+            Self::Flags(flags) => append_u32(out, flags.bits()),
             Self::IfIndex(d) => append_i32(out, *d),
             Self::Other(attr) => append_bytes(out, attr.value()),
         }
@@ -152,13 +115,59 @@ impl<'a> Parseable<NlaBuffer<'a>> for MptcpPathManagerAddressAttr {
             MPTCP_PM_ADDR_ATTR_PORT => {
                 Self::Port(parse_u16(payload).context("Invalid MPTCP_PM_ADDR_ATTR_PORT value")?)
             }
-            MPTCP_PM_ADDR_ATTR_FLAGS => Self::Flags(u32_to_vec_flags(
-                parse_u32(payload).context("Invalid MPTCP_PM_ADDR_ATTR_FLAGS value")?,
-            )),
+            MPTCP_PM_ADDR_ATTR_FLAGS => Self::Flags(
+                MptcpPathManagerAddressFlags::from_bits_retain(
+                    parse_u32(payload)
+                        .context("Invalid MPTCP_PM_ADDR_ATTR_FLAGS value")?,
+                ),
+            ),
             MPTCP_PM_ADDR_ATTR_IF_IDX => Self::IfIndex(
                 parse_i32(payload).context("Invalid MPTCP_PM_ADDR_ATTR_IF_IDX value")?,
             ),
             _ => Self::Other(DefaultNla::parse(buf).context("invalid NLA (unknown kind)")?),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use netlink_packet_core::NlaBuffer;
+
+    use super::*;
+
+    // `MPTCP_PM_ADDR_ATTR_FLAGS` from an nlmon capture of
+    // `ip mptcp endpoint add 192.0.2.1 id 1 dev lo signal subflow backup
+    // laminar` on Linux 7.3.9.
+    #[cfg(not(target_endian = "big"))]
+    #[test]
+    fn test_nlmon_flags_round_trip() {
+        let raw = [0x08, 0x00, 0x06, 0x00, 0x27, 0x00, 0x00, 0x00];
+        let buf = NlaBuffer::new(&raw).unwrap();
+        let parsed = MptcpPathManagerAddressAttr::parse(&buf).unwrap();
+        assert_eq!(
+            parsed,
+            MptcpPathManagerAddressAttr::Flags(
+                MptcpPathManagerAddressFlags::Signal
+                    | MptcpPathManagerAddressFlags::Subflow
+                    | MptcpPathManagerAddressFlags::Backup
+                    | MptcpPathManagerAddressFlags::Laminar
+            )
+        );
+        let mut emitted = Vec::new();
+        parsed.emit(&mut emitted).unwrap();
+        assert_eq!(emitted, raw);
+    }
+
+    #[test]
+    fn test_unknown_flag_bits_are_preserved() {
+        let raw_value = 0xffff_ffff;
+        let flags = MptcpPathManagerAddressFlags::from(raw_value);
+        assert_eq!(u32::from(flags), raw_value);
+        assert!(flags.contains(MptcpPathManagerAddressFlags::Laminar));
+        assert!(flags.contains(MptcpPathManagerAddressFlags::Implicit));
+        assert_eq!(
+            MptcpPathManagerAddressFlags::from_bits_retain(raw_value).bits(),
+            raw_value
+        );
     }
 }

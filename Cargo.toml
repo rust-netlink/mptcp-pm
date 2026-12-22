@@ -27,6 +27,7 @@ log = "0.4.14"
 thiserror = "1.0.29"
 tokio = { version = "1.0.1", features = ["rt"], optional = true }
 genetlink = { default-features = false, version = "1.0.0-rc4" }
+libc = "0.2"
 netlink-packet-core = { version = "1.0.0" }
 netlink-packet-generic = "1.0.0-rc3"
 netlink-proto = { default-features = false, version = "1.0.0-rc4" }

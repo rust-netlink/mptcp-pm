@@ -2,8 +2,11 @@
 
 use std::io;
 
-use genetlink::{GenetlinkHandle, GenlMulticastGroup, RawGenlMessage};
-use netlink_proto::{sys::AsyncSocket, Connection, NetlinkUnsolicitedStream};
+use genetlink::{GenlMulticastGroup, RawGenlMessage};
+use netlink_proto::{
+    sys::{AsyncSocket, SocketAddr},
+    Connection, NetlinkUnsolicitedStream,
+};
 
 use crate::MptcpPathManagerHandle;
 
@@ -80,9 +83,12 @@ pub fn new_connection_with_socket<S>() -> io::Result<(
 where
     S: AsyncSocket,
 {
-    let (conn, handle, messages) =
-        genetlink::new_connection_with_socket().map_err(io::Error::other)?;
-    Ok((conn, MptcpPathManagerHandle::from(handle), messages))
+    let (conn, connection, messages) =
+        netlink_proto::new_connection_with_socket::<RawGenlMessage, S>(
+            libc::NETLINK_GENERIC,
+        )
+        .map_err(io::Error::other)?;
+    Ok((conn, MptcpPathManagerHandle::from(connection), messages))
 }
 
 /// Variant of [`new_monitor_connection`] which allows specifying a socket
@@ -118,10 +124,21 @@ where
         groups.iter().copied().map(Into::into).collect();
     let group_ids = genetlink::resolve_multicast_group_ids(&genl_groups)
         .map_err(io::Error::other)?;
-    let (conn, handle, messages) =
-        genetlink::new_connection_with_socket_and_group_ids::<S>(&group_ids)
+    let (conn, connection, messages) =
+        netlink_proto::new_connection_with_socket::<RawGenlMessage, S>(
+            libc::NETLINK_GENERIC,
+        )
+        .map_err(io::Error::other)?;
+    if !group_ids.is_empty() {
+        let socket = conn.socket_ref().socket_ref();
+        socket
+            .bind(&SocketAddr::new(0, 0))
             .map_err(io::Error::other)?;
-    Ok((conn, MptcpPathManagerHandle::from(handle), messages))
+        for group_id in group_ids {
+            socket.add_membership(group_id).map_err(io::Error::other)?;
+        }
+    }
+    Ok((conn, MptcpPathManagerHandle::from(connection), messages))
 }
 
 #[allow(clippy::type_complexity)]
@@ -135,12 +152,8 @@ pub fn from_socket<S>(
 where
     S: AsyncSocket,
 {
-    let (conn, handle, messages) = netlink_proto::from_socket(socket);
-    (
-        conn,
-        MptcpPathManagerHandle::from(GenetlinkHandle::new(handle)),
-        messages,
-    )
+    let (conn, connection, messages) = netlink_proto::from_socket(socket);
+    (conn, MptcpPathManagerHandle::from(connection), messages)
 }
 
 #[cfg(test)]
@@ -157,5 +170,90 @@ mod tests {
             GenlMulticastGroup::from(MptcpPathManagerMulticastGroup::Events);
         assert_eq!(genl_group.family_name(), "mptcp_pm");
         assert_eq!(genl_group.group_name(), "mptcp_pm_events");
+    }
+}
+
+#[cfg(all(test, feature = "tokio_socket"))]
+mod lifecycle_tests {
+    use std::time::Duration;
+
+    use futures::{StreamExt, TryStreamExt};
+    use netlink_packet_core::{NetlinkMessage, NetlinkPayload, NLM_F_REQUEST};
+    use netlink_packet_generic::GenlMessage;
+
+    use super::*;
+    use crate::{MptcpPathManagerCmd, MptcpPathManagerMessage};
+
+    #[tokio::test]
+    async fn dropping_connection_closes_handle() {
+        let (connection, handle, _messages) = new_connection().unwrap();
+        drop(connection);
+        let error = handle.closed().await.unwrap_err();
+        assert!(matches!(
+            error.as_ref(),
+            netlink_proto::NetlinkProtoError::ConnectionClosed
+        ));
+    }
+
+    #[tokio::test]
+    async fn notify_sends_request_and_reply_uses_unsolicited_stream() {
+        let (connection, handle, mut messages) = new_connection().unwrap();
+        tokio::spawn(connection);
+
+        let mut request = NetlinkMessage::from(GenlMessage::from_payload(
+            MptcpPathManagerMessage::new_limits_get(),
+        ));
+        request.header.flags = NLM_F_REQUEST;
+        handle.notify(request).await.unwrap();
+
+        let (message, _) =
+            tokio::time::timeout(Duration::from_secs(2), messages.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+        let NetlinkPayload::InnerMessage(raw) = message.payload else {
+            panic!("unexpected netlink payload: {:?}", message.payload);
+        };
+        let reply = raw
+            .parse_into_genlmsg::<MptcpPathManagerMessage>()
+            .unwrap()
+            .payload;
+        assert_eq!(reply.cmd, MptcpPathManagerCmd::LimitsGet);
+    }
+
+    #[tokio::test]
+    async fn family_cache_can_be_invalidated_and_cleared() {
+        let (connection, handle, _messages) = new_connection().unwrap();
+        tokio::spawn(connection);
+
+        let _: Vec<_> =
+            handle.limits().get().execute().try_collect().await.unwrap();
+        assert!(handle.invalidate_family_cache("mptcp_pm").await);
+        assert!(!handle.invalidate_family_cache("mptcp_pm").await);
+
+        let _: Vec<_> =
+            handle.limits().get().execute().try_collect().await.unwrap();
+        handle.clear_family_cache().await;
+        assert!(!handle.invalidate_family_cache("mptcp_pm").await);
+    }
+
+    #[test]
+    fn send_notify_rejects_unresolved_family_id() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let (connection, handle, _messages) = new_connection().unwrap();
+            let request = NetlinkMessage::from(GenlMessage::from_payload(
+                MptcpPathManagerMessage::new_limits_get(),
+            ));
+            assert!(matches!(
+                handle.send_notify(request),
+                Err(crate::MptcpPathManagerError::Genetlink(_))
+            ));
+            drop(connection);
+        });
     }
 }

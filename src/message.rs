@@ -150,18 +150,34 @@ impl GenlFamily for MptcpPathManagerMessage {
 }
 
 impl MptcpPathManagerMessage {
+    /// Create a message with no attributes.
+    pub fn new(cmd: MptcpPathManagerCmd) -> Self {
+        Self::from_parts(cmd, Vec::new())
+    }
+
+    /// Create a message from its command and attributes.
+    pub fn from_parts(
+        cmd: MptcpPathManagerCmd,
+        attributes: Vec<MptcpPathManagerAttr>,
+    ) -> Self {
+        Self { cmd, attributes }
+    }
+
+    /// Replace the attributes of this message.
+    pub fn with_attributes(
+        mut self,
+        attributes: Vec<MptcpPathManagerAttr>,
+    ) -> Self {
+        self.attributes = attributes;
+        self
+    }
+
     pub fn new_address_get() -> Self {
-        MptcpPathManagerMessage {
-            cmd: MptcpPathManagerCmd::AddressGet,
-            attributes: vec![],
-        }
+        Self::new(MptcpPathManagerCmd::AddressGet)
     }
 
     pub fn new_limits_get() -> Self {
-        MptcpPathManagerMessage {
-            cmd: MptcpPathManagerCmd::LimitsGet,
-            attributes: vec![],
-        }
+        Self::new(MptcpPathManagerCmd::LimitsGet)
     }
 }
 
@@ -232,5 +248,43 @@ impl ParseableParametrized<[u8], GenlHeader> for MptcpPathManagerMessage {
             cmd: header.cmd.into(),
             attributes: parse_attributes(buffer)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::MptcpPathManagerAttr;
+
+    #[test]
+    fn construction_helpers_set_and_replace_attributes() {
+        let empty =
+            MptcpPathManagerMessage::new(MptcpPathManagerCmd::AddressGet);
+        assert_eq!(empty.cmd, MptcpPathManagerCmd::AddressGet);
+        assert!(empty.attributes.is_empty());
+
+        let attrs = vec![MptcpPathManagerAttr::RcvAddAddrs(2)];
+        let message = MptcpPathManagerMessage::from_parts(
+            MptcpPathManagerCmd::LimitsGet,
+            attrs.clone(),
+        );
+        assert_eq!(message.cmd, MptcpPathManagerCmd::LimitsGet);
+        assert_eq!(message.attributes, attrs);
+
+        let message =
+            message.with_attributes(vec![MptcpPathManagerAttr::Subflows(4)]);
+        assert_eq!(message.attributes, vec![MptcpPathManagerAttr::Subflows(4)]);
+    }
+
+    #[test]
+    fn specialized_constructors_match_generic_new() {
+        assert_eq!(
+            MptcpPathManagerMessage::new_address_get(),
+            MptcpPathManagerMessage::new(MptcpPathManagerCmd::AddressGet)
+        );
+        assert_eq!(
+            MptcpPathManagerMessage::new_limits_get(),
+            MptcpPathManagerMessage::new(MptcpPathManagerCmd::LimitsGet)
+        );
     }
 }

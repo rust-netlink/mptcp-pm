@@ -66,10 +66,10 @@ fn build_set_limits_message(
     if let Some(value) = subflows {
         attributes.push(MptcpPathManagerAttr::Subflows(value));
     }
-    MptcpPathManagerMessage {
-        cmd: MptcpPathManagerCmd::LimitsSet,
+    MptcpPathManagerMessage::from_parts(
+        MptcpPathManagerCmd::LimitsSet,
         attributes,
-    }
+    )
 }
 
 #[cfg(test)]

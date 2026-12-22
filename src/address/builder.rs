@@ -92,12 +92,12 @@ pub(crate) fn address_message(
     cmd: MptcpPathManagerCmd,
     attrs: &AddressAttrs,
 ) -> MptcpPathManagerMessage {
-    MptcpPathManagerMessage {
+    MptcpPathManagerMessage::from_parts(
         cmd,
-        attributes: vec![MptcpPathManagerAttr::Address(
+        vec![MptcpPathManagerAttr::Address(
             attrs.clone().into_attributes(),
         )],
-    }
+    )
 }
 
 #[cfg(test)]

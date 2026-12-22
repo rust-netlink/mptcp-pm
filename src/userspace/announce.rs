@@ -108,13 +108,13 @@ fn build_announce_message(
 ) -> MptcpPathManagerMessage {
     let mut attrs = attrs.clone();
     attrs.set_flags(flags.unwrap_or(MptcpPathManagerAddressFlags::Signal));
-    MptcpPathManagerMessage {
-        cmd: MptcpPathManagerCmd::Announce,
-        attributes: vec![
+    MptcpPathManagerMessage::from_parts(
+        MptcpPathManagerCmd::Announce,
+        vec![
             MptcpPathManagerAttr::Address(attrs.into_attributes()),
             MptcpPathManagerAttr::Token(token),
         ],
-    }
+    )
 }
 
 #[cfg(test)]

@@ -20,10 +20,7 @@ impl MptcpPathManagerAddressFlushRequest {
     }
 
     pub(crate) fn build_message(&self) -> MptcpPathManagerMessage {
-        MptcpPathManagerMessage {
-            cmd: MptcpPathManagerCmd::AddressFlush,
-            attributes: Vec::new(),
-        }
+        MptcpPathManagerMessage::new(MptcpPathManagerCmd::AddressFlush)
     }
 
     /// Execute the request.

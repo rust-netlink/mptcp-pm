@@ -91,10 +91,10 @@ fn build_get_message(
         attributes.push(MptcpPathManagerAttr::Token(token));
     }
     (
-        MptcpPathManagerMessage {
-            cmd: MptcpPathManagerCmd::AddressGet,
+        MptcpPathManagerMessage::from_parts(
+            MptcpPathManagerCmd::AddressGet,
             attributes,
-        },
+        ),
         flags,
     )
 }

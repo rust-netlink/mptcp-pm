@@ -107,7 +107,11 @@ fn build_announce_message(
     flags: Option<MptcpPathManagerAddressFlags>,
 ) -> MptcpPathManagerMessage {
     let mut attrs = attrs.clone();
-    attrs.set_flags(flags.unwrap_or(MptcpPathManagerAddressFlags::Signal));
+    if let Some(flags) = flags {
+        attrs.set_flags(flags);
+    } else if !attrs.has_flags() {
+        attrs.set_flags(MptcpPathManagerAddressFlags::Signal);
+    }
     MptcpPathManagerMessage::from_parts(
         MptcpPathManagerCmd::Announce,
         vec![
@@ -145,6 +149,28 @@ mod tests {
                 ]),
                 MptcpPathManagerAttr::Token(12345),
             ]
+        );
+    }
+
+    #[test]
+    fn announce_preserves_explicit_flags_attribute() {
+        let mut attrs = AddressAttrs::new();
+        attrs.set_addr4("192.0.2.1".parse().unwrap());
+        attrs.push_attribute(MptcpPathManagerAddressAttr::Flags(
+            MptcpPathManagerAddressFlags::Backup,
+        ));
+        let message = build_announce_message(1, &attrs, None);
+        assert_eq!(
+            message.attributes[0],
+            MptcpPathManagerAttr::Address(vec![
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
+                MptcpPathManagerAddressAttr::Addr4(
+                    "192.0.2.1".parse().unwrap()
+                ),
+                MptcpPathManagerAddressAttr::Flags(
+                    MptcpPathManagerAddressFlags::Backup
+                ),
+            ])
         );
     }
 

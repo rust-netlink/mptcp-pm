@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-use futures::TryStream;
-use netlink_packet_generic::GenlMessage;
+use futures::Stream;
 
 use crate::{
-    mptcp_execute, MptcpPathManagerError, MptcpPathManagerHandle,
-    MptcpPathManagerMessage,
+    default_mptcp_request_flags, mptcp_execute, MptcpPathManagerError,
+    MptcpPathManagerHandle, MptcpPathManagerMessage,
 };
 
 pub struct MptcpPathManagerLimitsGetRequest {
@@ -17,15 +16,15 @@ impl MptcpPathManagerLimitsGetRequest {
         MptcpPathManagerLimitsGetRequest { handle }
     }
 
-    pub async fn execute(
+    pub fn execute(
         self,
-    ) -> impl TryStream<
-        Ok = GenlMessage<MptcpPathManagerMessage>,
-        Error = MptcpPathManagerError,
-    > {
+    ) -> impl Stream<Item = Result<MptcpPathManagerMessage, MptcpPathManagerError>>
+           + Send
+           + Unpin {
         let MptcpPathManagerLimitsGetRequest { handle } = self;
 
         let mptcp_msg = MptcpPathManagerMessage::new_limits_get();
-        mptcp_execute(&handle, mptcp_msg).await
+        let flags = default_mptcp_request_flags(mptcp_msg.cmd);
+        mptcp_execute(handle, mptcp_msg, flags)
     }
 }

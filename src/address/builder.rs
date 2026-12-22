@@ -67,6 +67,12 @@ impl AddressAttrs {
         self.attrs.is_empty()
     }
 
+    pub(crate) fn has_flags(&self) -> bool {
+        self.attrs
+            .iter()
+            .any(|attr| matches!(attr, MptcpPathManagerAddressAttr::Flags(_)))
+    }
+
     pub(crate) fn into_attributes(self) -> Vec<MptcpPathManagerAddressAttr> {
         self.attrs
     }

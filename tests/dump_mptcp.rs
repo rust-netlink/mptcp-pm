@@ -59,15 +59,15 @@ async fn assert_empty_addresses_and_limits() {
         msgs.push(msg);
     }
     assert_eq!(msgs.len(), 1);
-    let mptcp_nlas = &msgs[0].payload.nlas;
+    let mptcp_attributes = &msgs[0].payload.attributes;
     assert_eq!(
-        mptcp_nlas[0],
+        mptcp_attributes[0],
         MptcpPathManagerAttr::Limits(MptcpPathManagerLimitsAttr::RcvAddAddrs(
             0
         ))
     );
     assert_eq!(
-        mptcp_nlas[1],
+        mptcp_attributes[1],
         MptcpPathManagerAttr::Limits(MptcpPathManagerLimitsAttr::Subflows(0))
     );
 }

@@ -131,7 +131,7 @@ impl Nla for MptcpPathManagerAttr {
 #[non_exhaustive]
 pub struct MptcpPathManagerMessage {
     pub cmd: MptcpPathManagerCmd,
-    pub nlas: Vec<MptcpPathManagerAttr>,
+    pub attributes: Vec<MptcpPathManagerAttr>,
 }
 
 impl GenlFamily for MptcpPathManagerMessage {
@@ -152,64 +152,74 @@ impl MptcpPathManagerMessage {
     pub fn new_address_get() -> Self {
         MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![],
+            attributes: vec![],
         }
     }
 
     pub fn new_limits_get() -> Self {
         MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsGet,
-            nlas: vec![],
+            attributes: vec![],
         }
     }
 }
 
 impl Emitable for MptcpPathManagerMessage {
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
-        self.nlas.as_slice().emit_nested(out)
+        self.attributes.as_slice().emit_nested(out)
     }
 }
 
-fn parse_nlas(buffer: &[u8]) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
-    let mut nlas = Vec::new();
+fn parse_attributes(
+    buffer: &[u8],
+) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
+    let mut attributes = Vec::new();
     for nla in NlasIterator::new(buffer)? {
         match nla.kind_bare() {
-            MPTCP_PM_ATTR_ADDR => nlas.push(MptcpPathManagerAttr::Address(
-                Vec::<MptcpPathManagerAddressAttr>::parse(&nla)
-                    .context("Failed to parse MPTCP_PM_ATTR_ADDR")?,
-            )),
+            MPTCP_PM_ATTR_ADDR => {
+                attributes.push(MptcpPathManagerAttr::Address(
+                    Vec::<MptcpPathManagerAddressAttr>::parse(&nla)
+                        .context("Failed to parse MPTCP_PM_ATTR_ADDR")?,
+                ))
+            }
             MPTCP_PM_ATTR_ADDR_REMOTE => {
-                nlas.push(MptcpPathManagerAttr::AddrRemote(
+                attributes.push(MptcpPathManagerAttr::AddrRemote(
                     Vec::<MptcpPathManagerAddressAttr>::parse(&nla)
                         .context("Failed to parse MPTCP_PM_ATTR_ADDR_REMOTE")?,
                 ))
             }
             MPTCP_PM_ATTR_RCV_ADD_ADDRS => {
-                nlas.push(MptcpPathManagerAttr::Limits(
+                attributes.push(MptcpPathManagerAttr::Limits(
                     MptcpPathManagerLimitsAttr::parse(&nla).context(
                         "Failed to parse MPTCP_PM_ATTR_RCV_ADD_ADDRS",
                     )?,
                 ))
             }
-            MPTCP_PM_ATTR_SUBFLOWS => nlas.push(MptcpPathManagerAttr::Limits(
-                MptcpPathManagerLimitsAttr::parse(&nla)
-                    .context("Failed to parse MPTCP_PM_ATTR_SUBFLOWS")?,
-            )),
-            MPTCP_PM_ATTR_TOKEN => nlas.push(MptcpPathManagerAttr::Token(
-                parse_u32(nla.value())
-                    .context("Failed to parse MPTCP_PM_ATTR_TOKEN")?,
-            )),
-            MPTCP_PM_ATTR_LOC_ID => nlas.push(MptcpPathManagerAttr::LocId(
-                parse_u8(nla.value())
-                    .context("Failed to parse MPTCP_PM_ATTR_LOC_ID")?,
-            )),
-            _ => nlas.push(MptcpPathManagerAttr::Other(
+            MPTCP_PM_ATTR_SUBFLOWS => {
+                attributes.push(MptcpPathManagerAttr::Limits(
+                    MptcpPathManagerLimitsAttr::parse(&nla)
+                        .context("Failed to parse MPTCP_PM_ATTR_SUBFLOWS")?,
+                ))
+            }
+            MPTCP_PM_ATTR_TOKEN => {
+                attributes.push(MptcpPathManagerAttr::Token(
+                    parse_u32(nla.value())
+                        .context("Failed to parse MPTCP_PM_ATTR_TOKEN")?,
+                ))
+            }
+            MPTCP_PM_ATTR_LOC_ID => {
+                attributes.push(MptcpPathManagerAttr::LocId(
+                    parse_u8(nla.value())
+                        .context("Failed to parse MPTCP_PM_ATTR_LOC_ID")?,
+                ))
+            }
+            _ => attributes.push(MptcpPathManagerAttr::Other(
                 DefaultNla::parse(&nla)
                     .context("invalid NLA (unknown kind)")?,
             )),
         }
     }
-    Ok(nlas)
+    Ok(attributes)
 }
 
 impl ParseableParametrized<[u8], GenlHeader> for MptcpPathManagerMessage {
@@ -219,7 +229,7 @@ impl ParseableParametrized<[u8], GenlHeader> for MptcpPathManagerMessage {
     ) -> Result<Self, DecodeError> {
         Ok(Self {
             cmd: header.cmd.into(),
-            nlas: parse_nlas(buffer)?,
+            attributes: parse_attributes(buffer)?,
         })
     }
 }

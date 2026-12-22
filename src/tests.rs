@@ -125,7 +125,7 @@ fn test_nlmon_get_addr_dump_request_round_trip() {
         NLMON_GET_ADDR_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![],
+            attributes: vec![],
         },
     );
 }
@@ -137,7 +137,7 @@ fn test_nlmon_get_addr_dump_reply_id1_round_trip() {
         NLMON_GET_ADDR_ID1_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(1),
@@ -163,7 +163,7 @@ fn test_nlmon_get_addr_dump_reply_id2_round_trip() {
         NLMON_GET_ADDR_ID2_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(2),
@@ -186,7 +186,7 @@ fn test_nlmon_get_addr_dump_reply_id3_round_trip() {
         NLMON_GET_ADDR_ID3_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet6),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(3),
@@ -209,7 +209,7 @@ fn test_nlmon_get_addr_dump_reply_id4_round_trip() {
         NLMON_GET_ADDR_ID4_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(12345),
                 MptcpPathManagerAddressAttr::Id(4),
@@ -231,7 +231,7 @@ fn test_nlmon_get_addr_single_request_round_trip() {
         NLMON_GET_ADDR_SINGLE_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Id(1),
             ])],
         },
@@ -245,7 +245,7 @@ fn test_nlmon_get_addr_single_reply_round_trip() {
         NLMON_GET_ADDR_ID1_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(1),
@@ -268,13 +268,13 @@ fn test_nlmon_get_addr_single_reply_round_trip() {
 fn test_addr_remote_is_nested_and_round_trips() {
     let message = MptcpPathManagerMessage {
         cmd: MptcpPathManagerCmd::LimitsGet,
-        nlas: vec![MptcpPathManagerAttr::AddrRemote(vec![
+        attributes: vec![MptcpPathManagerAttr::AddrRemote(vec![
             MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
             MptcpPathManagerAddressAttr::Id(7),
             MptcpPathManagerAddressAttr::Addr4("192.0.2.7".parse().unwrap()),
         ])],
     };
-    assert_eq!(message.nlas[0].kind(), 6 | NLA_F_NESTED);
+    assert_eq!(message.attributes[0].kind(), 6 | NLA_F_NESTED);
     let mut raw = Vec::new();
     message.emit(&mut raw).unwrap();
     let parsed = MptcpPathManagerMessage::parse_with_param(
@@ -295,7 +295,7 @@ fn test_nlmon_add_addr_id1_request_round_trip() {
         NLMON_ADD_ADDR_ID1_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressAdd,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Id(1),
                 MptcpPathManagerAddressAttr::Flags(
                     MptcpPathManagerAddressFlags::Signal
@@ -320,7 +320,7 @@ fn test_nlmon_add_addr_id2_request_round_trip() {
         NLMON_ADD_ADDR_ID2_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressAdd,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Id(2),
                 MptcpPathManagerAddressAttr::Flags(
                     MptcpPathManagerAddressFlags::Subflow
@@ -342,7 +342,7 @@ fn test_nlmon_add_addr_id3_request_round_trip() {
         NLMON_ADD_ADDR_ID3_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressAdd,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Id(3),
                 MptcpPathManagerAddressAttr::Flags(
                     MptcpPathManagerAddressFlags::Signal
@@ -364,7 +364,7 @@ fn test_nlmon_add_addr_id4_request_round_trip() {
         NLMON_ADD_ADDR_ID4_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressAdd,
-            nlas: vec![MptcpPathManagerAttr::Address(vec![
+            attributes: vec![MptcpPathManagerAttr::Address(vec![
                 MptcpPathManagerAddressAttr::Id(4),
                 MptcpPathManagerAddressAttr::Flags(
                     MptcpPathManagerAddressFlags::Signal,
@@ -386,7 +386,7 @@ fn test_nlmon_set_limits_request_round_trip() {
         NLMON_SET_LIMITS_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsSet,
-            nlas: vec![
+            attributes: vec![
                 MptcpPathManagerAttr::Limits(
                     MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
                 ),
@@ -405,7 +405,7 @@ fn test_nlmon_get_limits_request_round_trip() {
         NLMON_GET_LIMITS_REQUEST,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsGet,
-            nlas: vec![],
+            attributes: vec![],
         },
     );
 }
@@ -417,7 +417,7 @@ fn test_nlmon_get_limits_reply_round_trip() {
         NLMON_GET_LIMITS_REPLY,
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsGet,
-            nlas: vec![
+            attributes: vec![
                 MptcpPathManagerAttr::Limits(
                     MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
                 ),
@@ -458,7 +458,7 @@ fn test_command_from_u8_preserves_unknown_values() {
 fn test_unknown_command_and_attribute_round_trip() {
     let message = MptcpPathManagerMessage {
         cmd: MptcpPathManagerCmd::Other(42),
-        nlas: vec![MptcpPathManagerAttr::Other(DefaultNla::new(
+        attributes: vec![MptcpPathManagerAttr::Other(DefaultNla::new(
             99,
             vec![1, 2, 3, 4],
         ))],
@@ -529,13 +529,13 @@ fn test_done_message_error_is_not_reported_as_bug() {
 fn test_top_level_token_and_loc_id_round_trip() {
     let message = MptcpPathManagerMessage {
         cmd: MptcpPathManagerCmd::Remove,
-        nlas: vec![
+        attributes: vec![
             MptcpPathManagerAttr::Token(0x0102_0304),
             MptcpPathManagerAttr::LocId(7),
         ],
     };
-    assert_eq!(message.nlas[0].kind(), 4);
-    assert_eq!(message.nlas[1].kind(), 5);
+    assert_eq!(message.attributes[0].kind(), 4);
+    assert_eq!(message.attributes[1].kind(), 5);
     let mut raw = Vec::new();
     GenlHeader {
         cmd: message.cmd.into(),

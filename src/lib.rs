@@ -27,8 +27,7 @@ pub use connection::{from_socket, new_connection_with_socket};
 pub use error::MptcpPathManagerError;
 pub use handle::MptcpPathManagerHandle;
 pub use limits::{
-    MptcpPathManagerLimitsAttr, MptcpPathManagerLimitsGetRequest,
-    MptcpPathManagerLimitsHandle,
+    MptcpPathManagerLimitsGetRequest, MptcpPathManagerLimitsHandle,
 };
 pub use message::{
     MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerMessage,

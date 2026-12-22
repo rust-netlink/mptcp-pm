@@ -3,6 +3,7 @@
 use netlink_packet_core::{
     append_bytes, DecodeError, DefaultNla, EmitWriter, Emitable, EncodeError,
     ErrorContext, Nla, NlasIterator, Parseable, ParseableParametrized,
+    NLA_F_NESTED,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
@@ -16,6 +17,7 @@ const MPTCP_PM_CMD_GET_LIMITS: u8 = 6;
 const MPTCP_PM_ATTR_ADDR: u16 = 1;
 const MPTCP_PM_ATTR_RCV_ADD_ADDRS: u16 = 2;
 const MPTCP_PM_ATTR_SUBFLOWS: u16 = 3;
+const MPTCP_PM_ATTR_ADDR_REMOTE: u16 = 6;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum MptcpPathManagerCmd {
@@ -34,7 +36,8 @@ impl From<MptcpPathManagerCmd> for u8 {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum MptcpPathManagerAttr {
-    Address(MptcpPathManagerAddressAttr),
+    Address(Vec<MptcpPathManagerAddressAttr>),
+    AddrRemote(Vec<MptcpPathManagerAddressAttr>),
     Limits(MptcpPathManagerLimitsAttr),
     Other(DefaultNla),
 }
@@ -42,7 +45,8 @@ pub enum MptcpPathManagerAttr {
 impl Nla for MptcpPathManagerAttr {
     fn kind(&self) -> u16 {
         match self {
-            Self::Address(attr) => attr.kind(),
+            Self::Address(_) => MPTCP_PM_ATTR_ADDR | NLA_F_NESTED,
+            Self::AddrRemote(_) => MPTCP_PM_ATTR_ADDR_REMOTE | NLA_F_NESTED,
             Self::Limits(attr) => attr.kind(),
             Self::Other(attr) => attr.kind(),
         }
@@ -50,7 +54,9 @@ impl Nla for MptcpPathManagerAttr {
 
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
-            Self::Address(attr) => attr.emit_value(out)?,
+            Self::Address(attrs) | Self::AddrRemote(attrs) => {
+                attrs.as_slice().emit_nested(out)?
+            }
             Self::Limits(attr) => attr.emit_value(out)?,
             Self::Other(attr) => append_bytes(out, attr.value()),
         }
@@ -104,13 +110,15 @@ fn parse_nlas(buffer: &[u8]) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
     let mut nlas = Vec::new();
     for nla in NlasIterator::new(buffer)? {
         match nla.kind_bare() {
-            MPTCP_PM_ATTR_ADDR => {
-                for addr_nla in NlasIterator::new(nla.value())? {
-                    nlas.push(MptcpPathManagerAttr::Address(
-                        MptcpPathManagerAddressAttr::parse(&addr_nla)
-                            .context("Failed to parse MPTCP_PM_ATTR_ADDR")?,
-                    ))
-                }
+            MPTCP_PM_ATTR_ADDR => nlas.push(MptcpPathManagerAttr::Address(
+                Vec::<MptcpPathManagerAddressAttr>::parse(&nla)
+                    .context("Failed to parse MPTCP_PM_ATTR_ADDR")?,
+            )),
+            MPTCP_PM_ATTR_ADDR_REMOTE => {
+                nlas.push(MptcpPathManagerAttr::AddrRemote(
+                    Vec::<MptcpPathManagerAddressAttr>::parse(&nla)
+                        .context("Failed to parse MPTCP_PM_ATTR_ADDR_REMOTE")?,
+                ))
             }
             MPTCP_PM_ATTR_RCV_ADD_ADDRS => {
                 nlas.push(MptcpPathManagerAttr::Limits(

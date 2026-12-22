@@ -11,7 +11,7 @@ impl MptcpPathManagerAddressHandle {
 
     /// Retrieve the multipath-TCP  addresses
     /// (equivalent to `ip mptcp endpoint show`)
-    pub fn get(&mut self) -> MptcpPathManagerAddressGetRequest {
+    pub fn get(&self) -> MptcpPathManagerAddressGetRequest {
         MptcpPathManagerAddressGetRequest::new(self.0.clone())
     }
 }

@@ -23,9 +23,9 @@ impl MptcpPathManagerLimitsGetRequest {
         Ok = GenlMessage<MptcpPathManagerMessage>,
         Error = MptcpPathManagerError,
     > {
-        let MptcpPathManagerLimitsGetRequest { mut handle } = self;
+        let MptcpPathManagerLimitsGetRequest { handle } = self;
 
         let mptcp_msg = MptcpPathManagerMessage::new_limits_get();
-        mptcp_execute(&mut handle, mptcp_msg).await
+        mptcp_execute(&handle, mptcp_msg).await
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use futures::{future::Either, FutureExt, Stream, StreamExt, TryStream};
-use genetlink::{GenetlinkError, GenetlinkHandle};
+use genetlink::GenetlinkHandle;
 use netlink_packet_core::{
     NetlinkMessage, NLM_F_ACK, NLM_F_DUMP, NLM_F_REQUEST,
 };
@@ -15,14 +15,16 @@ use crate::{
 
 #[derive(Clone, Debug)]
 pub struct MptcpPathManagerHandle {
-    pub handle: GenetlinkHandle,
+    handle: GenetlinkHandle,
+}
+
+impl From<GenetlinkHandle> for MptcpPathManagerHandle {
+    fn from(handle: GenetlinkHandle) -> Self {
+        Self { handle }
+    }
 }
 
 impl MptcpPathManagerHandle {
-    pub(crate) fn new(handle: GenetlinkHandle) -> Self {
-        MptcpPathManagerHandle { handle }
-    }
-
     // equivalent to `ip mptcp endpoint` command
     // Instead of using `endpoint`, we are aligning with kernel netlink name
     // `address` here.
@@ -36,26 +38,30 @@ impl MptcpPathManagerHandle {
     }
 
     pub async fn request(
-        &mut self,
+        &self,
         message: NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
     ) -> Result<
         impl Stream<
-            Item = Result<
-                NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
-                GenetlinkError,
-            >,
-        >,
+                Item = Result<
+                    NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
+                    MptcpPathManagerError,
+                >,
+            > + Send
+            + use<>,
         MptcpPathManagerError,
     > {
         self.handle
             .request(message)
             .await
+            .map(|stream| {
+                stream.map(|reply| reply.map_err(MptcpPathManagerError::from))
+            })
             .map_err(MptcpPathManagerError::from)
     }
 }
 
 pub(crate) async fn mptcp_execute(
-    handle: &mut MptcpPathManagerHandle,
+    handle: &MptcpPathManagerHandle,
     mptcp_msg: MptcpPathManagerMessage,
 ) -> impl TryStream<
     Ok = GenlMessage<MptcpPathManagerMessage>,

@@ -23,9 +23,9 @@ impl MptcpPathManagerAddressGetRequest {
         Ok = GenlMessage<MptcpPathManagerMessage>,
         Error = MptcpPathManagerError,
     > {
-        let MptcpPathManagerAddressGetRequest { mut handle } = self;
+        let MptcpPathManagerAddressGetRequest { handle } = self;
 
         let mptcp_msg = MptcpPathManagerMessage::new_address_get();
-        mptcp_execute(&mut handle, mptcp_msg).await
+        mptcp_execute(&handle, mptcp_msg).await
     }
 }

@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 
+use std::{future::Future, sync::Arc};
+
 use futures::{
     future::{self, Either},
     stream, Stream, StreamExt,
 };
-use genetlink::GenetlinkHandle;
+use genetlink::{GenetlinkHandle, RawGenlMessage};
 use netlink_packet_core::{
     NetlinkMessage, NetlinkPayload, NLM_F_ACK, NLM_F_DUMP, NLM_F_REQUEST,
 };
 use netlink_packet_generic::GenlMessage;
+use netlink_proto::{ConnectionHandle, NetlinkProtoError};
 
 use crate::{
     MptcpPathManagerAddressHandle, MptcpPathManagerCmd, MptcpPathManagerError,
@@ -19,11 +22,15 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct MptcpPathManagerHandle {
     handle: GenetlinkHandle,
+    connection: ConnectionHandle<RawGenlMessage>,
 }
 
-impl From<GenetlinkHandle> for MptcpPathManagerHandle {
-    fn from(handle: GenetlinkHandle) -> Self {
-        Self { handle }
+impl From<ConnectionHandle<RawGenlMessage>> for MptcpPathManagerHandle {
+    fn from(connection: ConnectionHandle<RawGenlMessage>) -> Self {
+        Self {
+            handle: GenetlinkHandle::new(connection.clone()),
+            connection,
+        }
     }
 }
 
@@ -65,6 +72,59 @@ impl MptcpPathManagerHandle {
                 stream.map(|reply| reply.map_err(MptcpPathManagerError::from))
             })
             .map_err(MptcpPathManagerError::from)
+    }
+
+    /// Send an MPTCP message without expecting a response on a request stream.
+    ///
+    /// The generic netlink family ID is resolved automatically when needed.
+    /// Any reply from the kernel, including errors, is delivered to the
+    /// unsolicited message stream returned by the connection constructor.
+    pub async fn notify(
+        &self,
+        message: NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
+    ) -> Result<(), MptcpPathManagerError> {
+        self.handle
+            .notify(message)
+            .await
+            .map_err(MptcpPathManagerError::from)
+    }
+
+    /// Variant of [`Self::notify`] which requires an already resolved generic
+    /// netlink family ID.
+    pub fn send_notify(
+        &self,
+        message: NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
+    ) -> Result<(), MptcpPathManagerError> {
+        self.handle
+            .send_notify(message)
+            .map_err(MptcpPathManagerError::from)
+    }
+
+    /// Resolves once the underlying connection has terminated.
+    ///
+    /// Yields `Ok(())` after a clean shutdown, or the terminal error that
+    /// stopped the connection.
+    pub fn closed(
+        &self,
+    ) -> impl Future<Output = Result<(), Arc<NetlinkProtoError>>>
+           + Send
+           // `use<>` captures no generic parameters or lifetimes, so the
+           // returned future does not borrow `self`.
+           + use<> {
+        self.connection.closed()
+    }
+
+    /// Clear the generic netlink family ID cache.
+    pub async fn clear_family_cache(&self) {
+        self.handle.clear_family_cache().await;
+    }
+
+    /// Remove one family from the generic netlink family ID cache.
+    ///
+    /// Returns `true` if the family was cached. For the MPTCP path manager
+    /// family, pass `"mptcp_pm"`.
+    pub async fn invalidate_family_cache(&self, family_name: &str) -> bool {
+        self.handle.invalidate_family_cache(family_name).await
     }
 }
 

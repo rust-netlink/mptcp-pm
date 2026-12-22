@@ -171,10 +171,10 @@ fn build_set_flags_message(
             remote_attrs.clone().into_attributes(),
         ));
     }
-    MptcpPathManagerMessage {
-        cmd: MptcpPathManagerCmd::FlagsSet,
+    MptcpPathManagerMessage::from_parts(
+        MptcpPathManagerCmd::FlagsSet,
         attributes,
-    }
+    )
 }
 
 #[cfg(test)]

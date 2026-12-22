@@ -58,10 +58,7 @@ fn build_remove_message(
         attributes.push(MptcpPathManagerAttr::LocId(loc_id));
     }
     attributes.push(MptcpPathManagerAttr::Token(token));
-    MptcpPathManagerMessage {
-        cmd: MptcpPathManagerCmd::Remove,
-        attributes,
-    }
+    MptcpPathManagerMessage::from_parts(MptcpPathManagerCmd::Remove, attributes)
 }
 
 #[cfg(test)]

@@ -23,14 +23,14 @@ pub(crate) fn build_subflow_message(
     local: &AddressAttrs,
     remote: &AddressAttrs,
 ) -> MptcpPathManagerMessage {
-    MptcpPathManagerMessage {
+    MptcpPathManagerMessage::from_parts(
         cmd,
-        attributes: vec![
+        vec![
             MptcpPathManagerAttr::Address(local.clone().into_attributes()),
             MptcpPathManagerAttr::AddrRemote(remote.clone().into_attributes()),
             MptcpPathManagerAttr::Token(token),
         ],
-    }
+    )
 }
 
 #[cfg(test)]

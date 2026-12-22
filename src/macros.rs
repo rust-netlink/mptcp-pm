@@ -14,6 +14,20 @@ macro_rules! try_mptcp {
                     NetlinkPayload::Error(err) => {
                         return Err(MptcpPathManagerError::NetlinkError(err))
                     }
+                    NetlinkPayload::Done(done) => {
+                        let code = done.code.unwrap_or(0);
+                        if code != 0 {
+                            return Err(
+                                MptcpPathManagerError::NetlinkDumpError(code),
+                            );
+                        }
+                        return Err(MptcpPathManagerError::UnexpectedMessage(
+                            NetlinkMessage::new(
+                                header,
+                                NetlinkPayload::Done(done),
+                            ),
+                        ));
+                    }
                     _ => {
                         return Err(MptcpPathManagerError::UnexpectedMessage(
                             NetlinkMessage::new(header, payload),
@@ -21,12 +35,7 @@ macro_rules! try_mptcp {
                     }
                 }
             }
-            Err(e) => {
-                return Err(MptcpPathManagerError::Bug(format!(
-                    "BUG: netlink error {:?}",
-                    e
-                )))
-            }
+            Err(e) => return Err(e.into()),
         }
     }};
 }

@@ -3,7 +3,7 @@
 use netlink_packet_core::{
     DefaultNla, Emitable, Nla, ParseableParametrized, NLA_F_NESTED,
 };
-use netlink_packet_generic::{GenlFamily, GenlHeader};
+use netlink_packet_generic::{GenlFamily, GenlHeader, GenlMessage};
 
 use crate::{
     MptcpAddressFamily, MptcpPathManagerAddressAttr,
@@ -472,4 +472,55 @@ fn test_unknown_command_and_attribute_round_trip() {
     .unwrap();
     message.emit(&mut raw).unwrap();
     assert_parse_and_emit(&raw, &message);
+}
+
+#[test]
+fn test_error_source_is_preserved() {
+    use std::error::Error;
+
+    use genetlink::GenetlinkError;
+    use netlink_packet_core::ErrorMessage;
+
+    use crate::MptcpPathManagerError;
+
+    let err = MptcpPathManagerError::from(GenetlinkError::NetlinkError(
+        ErrorMessage::new(-22, Vec::new(), Vec::new()),
+    ));
+    assert!(err.source().is_some());
+    assert!(matches!(err, MptcpPathManagerError::Genetlink(_)));
+
+    let err = MptcpPathManagerError::NetlinkError(ErrorMessage::new(
+        -22,
+        Vec::new(),
+        Vec::new(),
+    ));
+    assert!(err.source().is_some());
+}
+
+#[test]
+fn test_done_message_error_is_not_reported_as_bug() {
+    use netlink_packet_core::{
+        DoneMessage, NetlinkHeader, NetlinkMessage, NetlinkPayload,
+    };
+
+    use crate::{try_mptcp, MptcpPathManagerError};
+
+    fn parse_reply(
+        msg: Result<
+            NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
+            genetlink::GenetlinkError,
+        >,
+    ) -> Result<GenlMessage<MptcpPathManagerMessage>, MptcpPathManagerError>
+    {
+        Ok(try_mptcp!(msg))
+    }
+
+    let msg = NetlinkMessage::new(
+        NetlinkHeader::default(),
+        NetlinkPayload::Done(DoneMessage::new(-5)),
+    );
+    assert!(matches!(
+        parse_reply(Ok(msg)),
+        Err(MptcpPathManagerError::NetlinkDumpError(-5))
+    ));
 }

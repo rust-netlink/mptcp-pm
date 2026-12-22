@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+#![cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
+
 use futures::stream::TryStreamExt;
 use std::process::Command;
 
@@ -7,18 +9,20 @@ use mptcp_pm::{MptcpPathManagerAttr, MptcpPathManagerLimitsAttr};
 
 #[test]
 fn test_mptcp_empty_addresses_and_limits() {
-    Command::new("sysctl")
+    assert!(Command::new("sysctl")
         .arg("-w")
         .arg("net.mptcp.enabled=1")
-        .spawn()
-        .unwrap();
-    Command::new("ip")
+        .status()
+        .unwrap()
+        .success());
+    assert!(Command::new("ip")
         .arg("mptcp")
         .arg("endpoint")
         .arg("flush")
-        .spawn()
-        .unwrap();
-    Command::new("ip")
+        .status()
+        .unwrap()
+        .success());
+    assert!(Command::new("ip")
         .arg("mptcp")
         .arg("limits")
         .arg("set")
@@ -26,10 +30,9 @@ fn test_mptcp_empty_addresses_and_limits() {
         .arg("0")
         .arg("add_addr_accepted")
         .arg("0")
-        .spawn()
-        .unwrap();
-    // Sleep 1 second for kernel to finish its work
-    std::thread::sleep(std::time::Duration::from_secs(1));
+        .status()
+        .unwrap()
+        .success());
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_io()

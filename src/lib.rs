@@ -9,6 +9,7 @@ pub use netlink_proto::sys;
 mod address;
 mod connection;
 mod error;
+mod event;
 mod handle;
 mod limits;
 mod macros;
@@ -24,10 +25,20 @@ pub use address::{
     MptcpPathManagerAddressFlushRequest, MptcpPathManagerAddressGetRequest,
     MptcpPathManagerAddressHandle, MptcpPathManagerAddressSetFlagsRequest,
 };
+pub use connection::{
+    from_socket, new_connection_with_socket,
+    new_monitor_connection_with_socket, new_multicast_connection_with_socket,
+    MptcpPathManagerMulticastGroup,
+};
 #[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
-pub use connection::new_connection;
-pub use connection::{from_socket, new_connection_with_socket};
+pub use connection::{
+    new_connection, new_monitor_connection, new_multicast_connection,
+};
 pub use error::MptcpPathManagerError;
+pub use event::{
+    MptcpPathManagerEvent, MptcpPathManagerEventAttr,
+    MptcpPathManagerEventFlags, MptcpPathManagerEventType, MptcpResetReason,
+};
 pub use handle::MptcpPathManagerHandle;
 pub use limits::{
     MptcpPathManagerLimitsGetRequest, MptcpPathManagerLimitsHandle,

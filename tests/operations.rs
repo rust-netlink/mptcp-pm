@@ -4,11 +4,15 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::process::Command;
+use std::time::Duration;
 
-use futures::TryStreamExt;
+use futures::{StreamExt, TryStreamExt};
+use mptcp_pm::packet_core::NetlinkPayload;
 use mptcp_pm::{
-    MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,
-    MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerError,
+    MptcpAddressFamily, MptcpPathManagerAddressAttr,
+    MptcpPathManagerAddressFlags, MptcpPathManagerAttr, MptcpPathManagerCmd,
+    MptcpPathManagerError, MptcpPathManagerEvent, MptcpPathManagerEventAttr,
+    MptcpPathManagerEventType, MptcpPathManagerMulticastGroup,
 };
 
 #[test]
@@ -22,6 +26,7 @@ fn test_high_level_mptcp_requests() {
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_io()
+        .enable_time()
         .build()
         .unwrap();
     rt.block_on(assert_high_level_requests());
@@ -30,6 +35,18 @@ fn test_high_level_mptcp_requests() {
 async fn assert_high_level_requests() {
     let (connection, handle, _) = mptcp_pm::new_connection().unwrap();
     tokio::spawn(connection);
+
+    // Verify the monitor connection constructors resolve and join the
+    // `mptcp_pm_events` multicast group.
+    let (monitor_conn, _monitor_handle, mut monitor_messages) =
+        mptcp_pm::new_monitor_connection().unwrap();
+    tokio::spawn(monitor_conn);
+    let (multicast_conn, _multicast_handle, _multicast_messages) =
+        mptcp_pm::new_multicast_connection(&[
+            MptcpPathManagerMulticastGroup::Events,
+        ])
+        .unwrap();
+    drop(multicast_conn);
 
     handle.address().flush().execute().await.unwrap();
     handle
@@ -119,6 +136,42 @@ async fn assert_high_level_requests() {
         .attributes
         .contains(&MptcpPathManagerAttr::Subflows(4)));
 
+    handle.address().flush().execute().await.unwrap();
+
+    // Adding an endpoint with a port creates an MPTCP listener which emits a
+    // `LISTENER_CREATED` multicast event on `mptcp_pm_events`.
+    handle
+        .address()
+        .add()
+        .id(2)
+        .address(IpAddr::V4(Ipv4Addr::LOCALHOST))
+        .port(40000)
+        .flags(MptcpPathManagerAddressFlags::Signal)
+        .execute()
+        .await
+        .unwrap();
+    let (message, _) =
+        tokio::time::timeout(Duration::from_secs(2), monitor_messages.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    let NetlinkPayload::InnerMessage(raw) = message.payload else {
+        panic!("unexpected netlink payload: {:?}", message.payload);
+    };
+    let event = raw
+        .parse_into_genlmsg::<MptcpPathManagerEvent>()
+        .unwrap()
+        .payload;
+    assert_eq!(event.cmd, MptcpPathManagerEventType::ListenerCreated);
+    assert_eq!(
+        event.attributes,
+        vec![
+            MptcpPathManagerEventAttr::Family(MptcpAddressFamily::Inet),
+            MptcpPathManagerEventAttr::SPort(40000),
+            MptcpPathManagerEventAttr::SAddr4(Ipv4Addr::LOCALHOST),
+        ]
+    );
     handle.address().flush().execute().await.unwrap();
 
     // Userspace PM requests with an unknown token are rejected by the kernel.

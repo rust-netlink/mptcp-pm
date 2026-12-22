@@ -11,7 +11,7 @@ impl MptcpPathManagerLimitsHandle {
 
     /// Retrieve the multipath-TCP limits
     /// (equivalent to `ip mptcp limits show`)
-    pub fn get(&mut self) -> MptcpPathManagerLimitsGetRequest {
+    pub fn get(&self) -> MptcpPathManagerLimitsGetRequest {
         MptcpPathManagerLimitsGetRequest::new(self.0.clone())
     }
 }

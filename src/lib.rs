@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MIT
 
+pub use genetlink;
+pub use netlink_packet_core as packet_core;
+pub use netlink_packet_generic as packet_generic;
+pub use netlink_proto as proto;
+pub use netlink_proto::sys;
+
 mod address;
 mod connection;
 mod error;
@@ -17,7 +23,7 @@ pub use address::{
 };
 #[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 pub use connection::new_connection;
-pub use connection::new_connection_with_socket;
+pub use connection::{from_socket, new_connection_with_socket};
 pub use error::MptcpPathManagerError;
 pub use handle::MptcpPathManagerHandle;
 pub use limits::{

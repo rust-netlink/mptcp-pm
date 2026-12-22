@@ -17,8 +17,8 @@ crate-type = ["lib"]
 
 [features]
 default = ["tokio_socket"]
-tokio_socket = ["netlink-proto/tokio_socket", "tokio"]
-async_io_socket = ["netlink-proto/async_io_socket"]
+tokio_socket = ["netlink-proto/tokio_socket", "genetlink/tokio_socket", "tokio"]
+async_io_socket = ["netlink-proto/async_io_socket", "genetlink/async_io_socket"]
 
 [dependencies]
 bitflags = "2"
@@ -30,7 +30,6 @@ genetlink = { default-features = false, version = "1.0.0-rc4" }
 netlink-packet-core = { version = "1.0.0" }
 netlink-packet-generic = "1.0.0-rc3"
 netlink-proto = { default-features = false, version = "1.0.0-rc4" }
-netlink-sys = { version = "1.0.0-rc3" }
 
 [dev-dependencies]
 tokio = { version = "1.11.0", features = ["macros", "rt", "rt-multi-thread"] }

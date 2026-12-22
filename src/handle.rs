@@ -47,11 +47,10 @@ impl MptcpPathManagerHandle {
         >,
         MptcpPathManagerError,
     > {
-        self.handle.request(message).await.map_err(|e| {
-            MptcpPathManagerError::RequestFailed(format!(
-                "BUG: Request failed with {e}"
-            ))
-        })
+        self.handle
+            .request(message)
+            .await
+            .map_err(MptcpPathManagerError::from)
     }
 }
 

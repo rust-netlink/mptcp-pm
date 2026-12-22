@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 use bitflags::bitflags;
 use netlink_packet_core::{
-    append_bytes, append_i32, append_u16, append_u32, parse_i32, parse_ip,
-    parse_u16, parse_u32, parse_u8, DecodeError, DefaultNla, EmitWriter,
-    EncodeError, ErrorContext, Nla, NlaBuffer, Parseable,
+    append_bytes, append_i32, append_u16, append_u32, parse_i32, parse_u16,
+    parse_u32, parse_u8, DecodeError, DefaultNla, EmitWriter, EncodeError,
+    ErrorContext, Nla, NlaBuffer, Parseable,
 };
 
 const MPTCP_PM_ADDR_ATTR_FAMILY: u16 = 1;
@@ -144,30 +144,45 @@ impl<'a> Parseable<NlaBuffer<'a>> for MptcpPathManagerAddressAttr {
                     .context("Invalid MPTCP_PM_ADDR_ATTR_FAMILY value")?
                     .into(),
             ),
-            MPTCP_PM_ADDR_ATTR_ID => {
-                Self::Id(parse_u8(payload).context("Invalid MPTCP_PM_ADDR_ATTR_ID value")?)
+            MPTCP_PM_ADDR_ATTR_ID => Self::Id(
+                parse_u8(payload)
+                    .context("Invalid MPTCP_PM_ADDR_ATTR_ID value")?,
+            ),
+            MPTCP_PM_ADDR_ATTR_ADDR4 => {
+                let octets: [u8; 4] = payload.try_into().map_err(|_| {
+                    DecodeError::from(format!(
+                        "invalid MPTCP_PM_ADDR_ATTR_ADDR4 length {}, expected 4",
+                        payload.len()
+                    ))
+                })?;
+                Self::Addr4(Ipv4Addr::from(octets))
             }
-            MPTCP_PM_ADDR_ATTR_ADDR4 | MPTCP_PM_ADDR_ATTR_ADDR6 => {
-                match parse_ip(payload)
-                    .context("Invalid MPTCP_PM_ADDR_ATTR_ADDR4/MPTCP_PM_ADDR_ATTR_ADDR6 value")?
-                {
-                    IpAddr::V4(i) => Self::Addr4(i),
-                    IpAddr::V6(i) => Self::Addr6(i),
-                }
+            MPTCP_PM_ADDR_ATTR_ADDR6 => {
+                let octets: [u8; 16] = payload.try_into().map_err(|_| {
+                    DecodeError::from(format!(
+                        "invalid MPTCP_PM_ADDR_ATTR_ADDR6 length {}, expected 16",
+                        payload.len()
+                    ))
+                })?;
+                Self::Addr6(Ipv6Addr::from(octets))
             }
-            MPTCP_PM_ADDR_ATTR_PORT => {
-                Self::Port(parse_u16(payload).context("Invalid MPTCP_PM_ADDR_ATTR_PORT value")?)
-            }
-            MPTCP_PM_ADDR_ATTR_FLAGS => Self::Flags(
-                MptcpPathManagerAddressFlags::from_bits_retain(
+            MPTCP_PM_ADDR_ATTR_PORT => Self::Port(
+                parse_u16(payload)
+                    .context("Invalid MPTCP_PM_ADDR_ATTR_PORT value")?,
+            ),
+            MPTCP_PM_ADDR_ATTR_FLAGS => {
+                Self::Flags(MptcpPathManagerAddressFlags::from_bits_retain(
                     parse_u32(payload)
                         .context("Invalid MPTCP_PM_ADDR_ATTR_FLAGS value")?,
-                ),
-            ),
+                ))
+            }
             MPTCP_PM_ADDR_ATTR_IF_IDX => Self::IfIndex(
-                parse_i32(payload).context("Invalid MPTCP_PM_ADDR_ATTR_IF_IDX value")?,
+                parse_i32(payload)
+                    .context("Invalid MPTCP_PM_ADDR_ATTR_IF_IDX value")?,
             ),
-            _ => Self::Other(DefaultNla::parse(buf).context("invalid NLA (unknown kind)")?),
+            _ => Self::Other(
+                DefaultNla::parse(buf).context("invalid NLA (unknown kind)")?,
+            ),
         })
     }
 }
@@ -243,5 +258,25 @@ mod address_family_tests {
         attr.emit(&mut raw).unwrap();
         let buf = NlaBuffer::new(&raw).unwrap();
         assert_eq!(MptcpPathManagerAddressAttr::parse(&buf).unwrap(), attr);
+    }
+}
+
+#[cfg(test)]
+mod address_length_tests {
+    use super::*;
+
+    #[test]
+    fn test_addr4_rejects_ipv6_length_payload() {
+        let mut raw = vec![0x14, 0x00, 0x03, 0x00];
+        raw.extend_from_slice(&[0u8; 16]);
+        let buf = NlaBuffer::new(&raw).unwrap();
+        assert!(MptcpPathManagerAddressAttr::parse(&buf).is_err());
+    }
+
+    #[test]
+    fn test_addr6_rejects_ipv4_length_payload() {
+        let raw = [0x08, 0x00, 0x04, 0x00, 192, 0, 2, 1];
+        let buf = NlaBuffer::new(&raw).unwrap();
+        assert!(MptcpPathManagerAddressAttr::parse(&buf).is_err());
     }
 }

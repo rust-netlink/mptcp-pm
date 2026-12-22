@@ -193,7 +193,7 @@ fn parse_nlas(buffer: &[u8]) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
             }
             MPTCP_PM_ATTR_SUBFLOWS => nlas.push(MptcpPathManagerAttr::Limits(
                 MptcpPathManagerLimitsAttr::parse(&nla)
-                    .context("Failed to parse MPTCP_PM_ATTR_RCV_ADD_ADDRS")?,
+                    .context("Failed to parse MPTCP_PM_ATTR_SUBFLOWS")?,
             )),
             MPTCP_PM_ATTR_TOKEN => nlas.push(MptcpPathManagerAttr::Token(
                 parse_u32(nla.value())

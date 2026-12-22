@@ -7,9 +7,7 @@ use netlink_packet_core::{
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
-use crate::{
-    address::MptcpPathManagerAddressAttr, limits::MptcpPathManagerLimitsAttr,
-};
+use crate::address::MptcpPathManagerAddressAttr;
 
 const MPTCP_PM_CMD_UNSPEC: u8 = 0;
 const MPTCP_PM_CMD_ADD_ADDR: u8 = 1;
@@ -94,10 +92,11 @@ impl From<u8> for MptcpPathManagerCmd {
 #[non_exhaustive]
 pub enum MptcpPathManagerAttr {
     Address(Vec<MptcpPathManagerAddressAttr>),
-    AddrRemote(Vec<MptcpPathManagerAddressAttr>),
-    Limits(MptcpPathManagerLimitsAttr),
+    RcvAddAddrs(u32),
+    Subflows(u32),
     Token(u32),
     LocId(u8),
+    AddrRemote(Vec<MptcpPathManagerAddressAttr>),
     Other(DefaultNla),
 }
 
@@ -105,10 +104,11 @@ impl Nla for MptcpPathManagerAttr {
     fn kind(&self) -> u16 {
         match self {
             Self::Address(_) => MPTCP_PM_ATTR_ADDR | NLA_F_NESTED,
-            Self::AddrRemote(_) => MPTCP_PM_ATTR_ADDR_REMOTE | NLA_F_NESTED,
-            Self::Limits(attr) => attr.kind(),
+            Self::RcvAddAddrs(_) => MPTCP_PM_ATTR_RCV_ADD_ADDRS,
+            Self::Subflows(_) => MPTCP_PM_ATTR_SUBFLOWS,
             Self::Token(_) => MPTCP_PM_ATTR_TOKEN,
             Self::LocId(_) => MPTCP_PM_ATTR_LOC_ID,
+            Self::AddrRemote(_) => MPTCP_PM_ATTR_ADDR_REMOTE | NLA_F_NESTED,
             Self::Other(attr) => attr.kind(),
         }
     }
@@ -118,8 +118,9 @@ impl Nla for MptcpPathManagerAttr {
             Self::Address(attrs) | Self::AddrRemote(attrs) => {
                 attrs.as_slice().emit_nested(out)?
             }
-            Self::Limits(attr) => attr.emit_value(out)?,
-            Self::Token(v) => append_u32(out, *v),
+            Self::RcvAddAddrs(v) | Self::Subflows(v) | Self::Token(v) => {
+                append_u32(out, *v)
+            }
             Self::LocId(v) => out.push(*v),
             Self::Other(attr) => append_bytes(out, attr.value()),
         }
@@ -189,15 +190,15 @@ fn parse_attributes(
                 ))
             }
             MPTCP_PM_ATTR_RCV_ADD_ADDRS => {
-                attributes.push(MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::parse(&nla).context(
+                attributes.push(MptcpPathManagerAttr::RcvAddAddrs(
+                    parse_u32(nla.value()).context(
                         "Failed to parse MPTCP_PM_ATTR_RCV_ADD_ADDRS",
                     )?,
                 ))
             }
             MPTCP_PM_ATTR_SUBFLOWS => {
-                attributes.push(MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::parse(&nla)
+                attributes.push(MptcpPathManagerAttr::Subflows(
+                    parse_u32(nla.value())
                         .context("Failed to parse MPTCP_PM_ATTR_SUBFLOWS")?,
                 ))
             }

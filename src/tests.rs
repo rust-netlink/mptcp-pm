@@ -8,7 +8,7 @@ use netlink_packet_generic::{GenlFamily, GenlHeader, GenlMessage};
 use crate::{
     MptcpAddressFamily, MptcpPathManagerAddressAttr,
     MptcpPathManagerAddressFlags, MptcpPathManagerAttr, MptcpPathManagerCmd,
-    MptcpPathManagerLimitsAttr, MptcpPathManagerMessage,
+    MptcpPathManagerMessage,
 };
 
 /// Parse a captured generic netlink message (generic netlink header followed
@@ -387,12 +387,8 @@ fn test_nlmon_set_limits_request_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsSet,
             attributes: vec![
-                MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
-                ),
-                MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::Subflows(4),
-                ),
+                MptcpPathManagerAttr::RcvAddAddrs(2),
+                MptcpPathManagerAttr::Subflows(4),
             ],
         },
     );
@@ -410,6 +406,12 @@ fn test_nlmon_get_limits_request_round_trip() {
     );
 }
 
+#[test]
+fn test_limits_attributes_are_top_level() {
+    assert_eq!(MptcpPathManagerAttr::RcvAddAddrs(2).kind(), 2);
+    assert_eq!(MptcpPathManagerAttr::Subflows(4).kind(), 3);
+}
+
 #[cfg(not(target_endian = "big"))]
 #[test]
 fn test_nlmon_get_limits_reply_round_trip() {
@@ -418,12 +420,8 @@ fn test_nlmon_get_limits_reply_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::LimitsGet,
             attributes: vec![
-                MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
-                ),
-                MptcpPathManagerAttr::Limits(
-                    MptcpPathManagerLimitsAttr::Subflows(4),
-                ),
+                MptcpPathManagerAttr::RcvAddAddrs(2),
+                MptcpPathManagerAttr::Subflows(4),
             ],
         },
     );

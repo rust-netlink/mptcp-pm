@@ -33,4 +33,4 @@ pub use message::{
     MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerMessage,
 };
 
-pub(crate) use handle::mptcp_execute;
+pub(crate) use handle::{default_mptcp_request_flags, mptcp_execute};

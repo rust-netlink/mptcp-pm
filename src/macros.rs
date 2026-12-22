@@ -10,7 +10,7 @@ macro_rules! try_mptcp {
             Ok(msg) => {
                 let (header, payload) = msg.into_parts();
                 match payload {
-                    NetlinkPayload::InnerMessage(msg) => msg,
+                    NetlinkPayload::InnerMessage(msg) => msg.payload,
                     NetlinkPayload::Error(err) => {
                         return Err(MptcpPathManagerError::NetlinkError(err))
                     }

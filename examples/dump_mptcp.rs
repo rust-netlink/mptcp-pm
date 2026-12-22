@@ -20,7 +20,7 @@ async fn get_addresses() {
     let (connection, handle, _) = mptcp_pm::new_connection().unwrap();
     tokio::spawn(connection);
 
-    let mut address_handle = handle.address().get().execute().await;
+    let mut address_handle = handle.address().get().execute();
 
     let mut msgs = Vec::new();
     while let Some(msg) = address_handle.try_next().await.unwrap() {
@@ -31,7 +31,7 @@ async fn get_addresses() {
         println!("{msg:?}");
     }
 
-    let mut limits_handle = handle.limits().get().execute().await;
+    let mut limits_handle = handle.limits().get().execute();
 
     let mut msgs = Vec::new();
     while let Some(msg) = limits_handle.try_next().await.unwrap() {

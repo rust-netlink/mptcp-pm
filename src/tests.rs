@@ -508,8 +508,7 @@ fn test_done_message_error_is_not_reported_as_bug() {
             NetlinkMessage<GenlMessage<MptcpPathManagerMessage>>,
             genetlink::GenetlinkError,
         >,
-    ) -> Result<GenlMessage<MptcpPathManagerMessage>, MptcpPathManagerError>
-    {
+    ) -> Result<MptcpPathManagerMessage, MptcpPathManagerError> {
         Ok(try_mptcp!(msg))
     }
 

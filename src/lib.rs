@@ -9,7 +9,7 @@ mod macros;
 mod message;
 
 pub use address::{
-    MptcpPathManagerAddressAttr, MptcpPathManagerAddressAttrFlag,
+    MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,
     MptcpPathManagerAddressGetRequest, MptcpPathManagerAddressHandle,
 };
 #[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]

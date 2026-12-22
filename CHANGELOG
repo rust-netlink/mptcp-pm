@@ -1,4 +1,119 @@
 # Changelog
+## [1.0.0-rc1] - 2026-12-22
+### Breaking changes
+ - API break: adopt `netlink-packet-core` 1.0.0, `genetlink` and
+   `netlink-proto` 1.0.0-rc4, and `netlink-packet-generic` 1.0.0-rc3.
+   Adapt to fallible `EmitWriter`, `kind_bare()`,
+   `GenlFamily::outbound_version()`, and unsolicited-stream APIs. Check
+   upstream release notes for 1.0 API changes. (bac0e63, 5f63336)
+ - API break: rename the `smol_socket` feature to `async_io_socket`,
+   forward `genetlink` socket features, and enable socket constructors
+   with either `tokio_socket` or `async_io_socket`. (5f63336, f31d9c3)
+ - API break: make `MptcpPathManagerHandle` opaque, add
+   `From<ConnectionHandle<RawGenlMessage>>`, and make `request()` and
+   address/limits getters take `&self` for concurrent use.
+   (f31d9c3, c9e76d3)
+ - API break: return `io::Result` from fallible connection constructors
+   and replace the unsolicited message receiver with
+   `NetlinkUnsolicitedStream`; unify `request()` stream errors on
+   `MptcpPathManagerError`. (5f63336, f31d9c3)
+ - API break: make high-level query `execute()` methods synchronous
+   `Stream`s yielding
+   `Result<MptcpPathManagerMessage, MptcpPathManagerError>` instead of
+   async `TryStream`s of `GenlMessage`; `try_mptcp!` now returns the
+   MPTCP payload. (95ade97)
+ - API break: replace `MptcpPathManagerAddressAttrFlag` with the
+   bitflags-based `MptcpPathManagerAddressFlags`, add the `Laminar` flag,
+   and preserve unknown flag bits. (b72807e)
+ - API break: model `MPTCP_PM_ATTR_ADDR` and `MPTCP_PM_ATTR_ADDR_REMOTE`
+   as nested `Vec<MptcpPathManagerAddressAttr>` variants emitted with
+   `NLA_F_NESTED`, and stop flattening inner address attributes.
+   (c28bce8)
+ - API break: replace the raw address family `u16` with
+   `MptcpAddressFamily` (`Unspec`, `Inet`, `Inet6`, and `Other`).
+   (2c4061f)
+ - API break: add every `MPTCP_PM_CMD_*` command plus `Unspec` and
+   `Other(u8)`, implement `From<u8>`, add top-level `Token`, `LocId`,
+   and `AddrRemote` attributes, and mark growable packet types
+   `#[non_exhaustive]`. (2ae1590, c28bce8)
+ - API break: remove `MptcpPathManagerLimitsAttr` and model
+   `MPTCP_PM_ATTR_RCV_ADD_ADDRS` and `MPTCP_PM_ATTR_SUBFLOWS` directly as
+   `MptcpPathManagerAttr::RcvAddAddrs` and `Subflows`. (3b2b507)
+ - API break: rename `MptcpPathManagerMessage::nlas` to `attributes` and
+   mark the message `#[non_exhaustive]`. (2ae1590, c745124)
+ - API break: replace `MptcpPathManagerError::RequestFailed` with
+   `Genetlink(GenetlinkError)`, add `NetlinkDumpError(i32)`, expose
+   underlying error sources, drop `Clone`/`Eq`/`PartialEq`, and mark the
+   enum `#[non_exhaustive]`. (d679ef2)
+
+### New features
+ - Add address add, delete, flush, and set-flags request builders and
+   handle methods: `MptcpPathManagerAddressAddRequest`,
+   `MptcpPathManagerAddressDelRequest` (alias
+   `MptcpPathManagerAddressDeleteRequest`),
+   `MptcpPathManagerAddressFlushRequest`, and
+   `MptcpPathManagerAddressSetFlagsRequest`, with nested address
+   attribute and userspace PM token/remote builders. (71cacdd)
+ - Add `MptcpPathManagerLimitsSetRequest` and
+   `MptcpPathManagerLimitsHandle::set()` for updating `rcv_add_addrs`
+   (alias `add_addr_accepted`) and `subflows` limits. (71cacdd)
+ - Add `MptcpPathManagerUserspacePmHandle` and
+   `MptcpPathManagerHandle::userspace_pm()`, with
+   `MptcpPathManagerAnnounceRequest`, `MptcpPathManagerRemoveRequest`,
+   `MptcpPathManagerSubflowCreateRequest`, and
+   `MptcpPathManagerSubflowDestroyRequest` operations carrying an MPTCP
+   connection token. (71cacdd)
+ - Extend `MptcpPathManagerAddressGetRequest` with `id`/`match_id` and
+   `token`/`match_token` selectors; an ID performs a single lookup while
+   a token dumps userspace PM endpoints. (71cacdd)
+ - Add MPTCP event support with `MptcpPathManagerEvent`,
+   `MptcpPathManagerEventType`, `MptcpPathManagerEventAttr`,
+   `MptcpPathManagerEventFlags`, and `MptcpResetReason`, covering
+   `MPTCP_EVENT_*` types, lossless unknown values, and event attributes.
+   (8959bcf)
+ - Add `MptcpPathManagerMulticastGroup`, the `mptcp_pm_events` group,
+   and synchronous monitor and multicast connection constructors,
+   including socket-typed variants, which resolve dynamic group IDs and
+   subscribe the socket. (8959bcf)
+ - Add `MptcpPathManagerHandle` lifecycle helpers: `closed()`,
+   `notify()`, `send_notify()`, `clear_family_cache()`, and
+   `invalidate_family_cache()`. (c9e76d3)
+ - Re-export `genetlink`, `packet_core`, `packet_generic`, `proto`, and
+   `sys` as modules, drop the direct `netlink-sys` dependency, and add
+   `from_socket()` for connections backed by an existing socket.
+   (f31d9c3)
+ - Add `MptcpPathManagerMessage::new()`, `from_parts()`, and
+   `with_attributes()` construction helpers, matching helpers on
+   `MptcpPathManagerEvent`. (1b55aea, 8959bcf)
+
+### Bug fixes
+ - Parse `MPTCP_PM_ADDR_ATTR_ADDR4` and `ADDR6` with exact 4-byte and
+   16-byte lengths, rejecting mismatched lengths instead of re-emitting
+   ADDR4 as ADDR6 or vice versa. (3716dc2)
+ - Ignore NLA flag bits when parsing MPTCP, address, and event attributes
+   via `kind_bare()`. (5f63336, 8959bcf)
+ - Emit the exact MPTCP address flag bitmask instead of summing flag
+   values, preserving unknown bits and supporting `Laminar`. (b72807e)
+ - Stop flattening nested `MPTCP_PM_ATTR_ADDR` attributes into the
+   top-level list, preventing re-emitted address replies from producing
+   colliding top-level kinds such as `ADDR4` becoming `SUBFLOWS`.
+   (c28bce8)
+ - Preserve unknown MPTCP commands and attributes losslessly instead of
+   rejecting unknown commands during parsing, and preserve explicit
+   `Flags` attributes when announcing an address. (2ae1590, 16224bd)
+ - Report failed multipart dumps as `NetlinkDumpError`, preserve
+   underlying `ErrorMessage` and `GenetlinkError` sources, and skip
+   successful ACK/Done/Noop replies in query streams. (d679ef2, 95ade97)
+ - Correct the `SUBFLOWS` parse error context and the limits handle
+   documentation. (3716dc2)
+ - Gate the example and integration test on an enabled async socket
+   feature so `--no-default-features` builds all targets, and wait for
+   integration setup commands instead of sleeping. (c69c6ca)
+ - Add nlmon-captured round-trip tests for all commands, events, and
+   address/limits attributes, plus integration tests for high-level
+   operations and monitor events. (4d3b8fd, 71cacdd, 8959bcf)
+ - Update CI for the `async_io_socket` feature. (5f63336)
+
 ## [0.2.1] - 2026-11-04
 ### Breaking changes
  - N/A

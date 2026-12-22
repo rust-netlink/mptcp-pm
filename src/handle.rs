@@ -13,6 +13,7 @@ use netlink_packet_generic::GenlMessage;
 use crate::{
     MptcpPathManagerAddressHandle, MptcpPathManagerCmd, MptcpPathManagerError,
     MptcpPathManagerLimitsHandle, MptcpPathManagerMessage,
+    MptcpPathManagerUserspacePmHandle,
 };
 
 #[derive(Clone, Debug)]
@@ -37,6 +38,11 @@ impl MptcpPathManagerHandle {
     // equivalent to `ip mptcp limits` command
     pub fn limits(&self) -> MptcpPathManagerLimitsHandle {
         MptcpPathManagerLimitsHandle::new(self.clone())
+    }
+
+    /// Userspace path manager operations requiring an MPTCP connection token.
+    pub fn userspace_pm(&self) -> MptcpPathManagerUserspacePmHandle {
+        MptcpPathManagerUserspacePmHandle::new(self.clone())
     }
 
     pub async fn request(
@@ -140,6 +146,18 @@ pub(crate) fn mptcp_execute(
             },
         ),
     )
+}
+
+pub(crate) async fn mptcp_execute_ack(
+    handle: MptcpPathManagerHandle,
+    mptcp_msg: MptcpPathManagerMessage,
+) -> Result<(), MptcpPathManagerError> {
+    let mut stream =
+        mptcp_execute(handle, mptcp_msg, NLM_F_REQUEST | NLM_F_ACK);
+    while let Some(reply) = stream.next().await {
+        reply?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

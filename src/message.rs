@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    append_bytes, DecodeError, DefaultNla, EmitWriter, Emitable, EncodeError,
-    ErrorContext, Nla, NlasIterator, Parseable, ParseableParametrized,
-    NLA_F_NESTED,
+    append_bytes, append_u32, parse_u32, parse_u8, DecodeError, DefaultNla,
+    EmitWriter, Emitable, EncodeError, ErrorContext, Nla, NlasIterator,
+    Parseable, ParseableParametrized, NLA_F_NESTED,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
@@ -11,34 +11,93 @@ use crate::{
     address::MptcpPathManagerAddressAttr, limits::MptcpPathManagerLimitsAttr,
 };
 
+const MPTCP_PM_CMD_UNSPEC: u8 = 0;
+const MPTCP_PM_CMD_ADD_ADDR: u8 = 1;
+const MPTCP_PM_CMD_DEL_ADDR: u8 = 2;
 const MPTCP_PM_CMD_GET_ADDR: u8 = 3;
+const MPTCP_PM_CMD_FLUSH_ADDRS: u8 = 4;
+const MPTCP_PM_CMD_SET_LIMITS: u8 = 5;
 const MPTCP_PM_CMD_GET_LIMITS: u8 = 6;
+const MPTCP_PM_CMD_SET_FLAGS: u8 = 7;
+const MPTCP_PM_CMD_ANNOUNCE: u8 = 8;
+const MPTCP_PM_CMD_REMOVE: u8 = 9;
+const MPTCP_PM_CMD_SUBFLOW_CREATE: u8 = 10;
+const MPTCP_PM_CMD_SUBFLOW_DESTROY: u8 = 11;
 
 const MPTCP_PM_ATTR_ADDR: u16 = 1;
 const MPTCP_PM_ATTR_RCV_ADD_ADDRS: u16 = 2;
 const MPTCP_PM_ATTR_SUBFLOWS: u16 = 3;
+const MPTCP_PM_ATTR_TOKEN: u16 = 4;
+const MPTCP_PM_ATTR_LOC_ID: u16 = 5;
 const MPTCP_PM_ATTR_ADDR_REMOTE: u16 = 6;
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
+#[non_exhaustive]
 pub enum MptcpPathManagerCmd {
+    #[default]
+    Unspec,
+    AddressAdd,
+    AddressDel,
     AddressGet,
+    AddressFlush,
+    LimitsSet,
     LimitsGet,
+    FlagsSet,
+    Announce,
+    Remove,
+    SubflowCreate,
+    SubflowDestroy,
+    Other(u8),
 }
 
 impl From<MptcpPathManagerCmd> for u8 {
     fn from(cmd: MptcpPathManagerCmd) -> Self {
         match cmd {
+            MptcpPathManagerCmd::Unspec => MPTCP_PM_CMD_UNSPEC,
+            MptcpPathManagerCmd::AddressAdd => MPTCP_PM_CMD_ADD_ADDR,
+            MptcpPathManagerCmd::AddressDel => MPTCP_PM_CMD_DEL_ADDR,
             MptcpPathManagerCmd::AddressGet => MPTCP_PM_CMD_GET_ADDR,
+            MptcpPathManagerCmd::AddressFlush => MPTCP_PM_CMD_FLUSH_ADDRS,
+            MptcpPathManagerCmd::LimitsSet => MPTCP_PM_CMD_SET_LIMITS,
             MptcpPathManagerCmd::LimitsGet => MPTCP_PM_CMD_GET_LIMITS,
+            MptcpPathManagerCmd::FlagsSet => MPTCP_PM_CMD_SET_FLAGS,
+            MptcpPathManagerCmd::Announce => MPTCP_PM_CMD_ANNOUNCE,
+            MptcpPathManagerCmd::Remove => MPTCP_PM_CMD_REMOVE,
+            MptcpPathManagerCmd::SubflowCreate => MPTCP_PM_CMD_SUBFLOW_CREATE,
+            MptcpPathManagerCmd::SubflowDestroy => MPTCP_PM_CMD_SUBFLOW_DESTROY,
+            MptcpPathManagerCmd::Other(cmd) => cmd,
+        }
+    }
+}
+
+impl From<u8> for MptcpPathManagerCmd {
+    fn from(cmd: u8) -> Self {
+        match cmd {
+            MPTCP_PM_CMD_UNSPEC => Self::Unspec,
+            MPTCP_PM_CMD_ADD_ADDR => Self::AddressAdd,
+            MPTCP_PM_CMD_DEL_ADDR => Self::AddressDel,
+            MPTCP_PM_CMD_GET_ADDR => Self::AddressGet,
+            MPTCP_PM_CMD_FLUSH_ADDRS => Self::AddressFlush,
+            MPTCP_PM_CMD_SET_LIMITS => Self::LimitsSet,
+            MPTCP_PM_CMD_GET_LIMITS => Self::LimitsGet,
+            MPTCP_PM_CMD_SET_FLAGS => Self::FlagsSet,
+            MPTCP_PM_CMD_ANNOUNCE => Self::Announce,
+            MPTCP_PM_CMD_REMOVE => Self::Remove,
+            MPTCP_PM_CMD_SUBFLOW_CREATE => Self::SubflowCreate,
+            MPTCP_PM_CMD_SUBFLOW_DESTROY => Self::SubflowDestroy,
+            cmd => Self::Other(cmd),
         }
     }
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum MptcpPathManagerAttr {
     Address(Vec<MptcpPathManagerAddressAttr>),
     AddrRemote(Vec<MptcpPathManagerAddressAttr>),
     Limits(MptcpPathManagerLimitsAttr),
+    Token(u32),
+    LocId(u8),
     Other(DefaultNla),
 }
 
@@ -48,6 +107,8 @@ impl Nla for MptcpPathManagerAttr {
             Self::Address(_) => MPTCP_PM_ATTR_ADDR | NLA_F_NESTED,
             Self::AddrRemote(_) => MPTCP_PM_ATTR_ADDR_REMOTE | NLA_F_NESTED,
             Self::Limits(attr) => attr.kind(),
+            Self::Token(_) => MPTCP_PM_ATTR_TOKEN,
+            Self::LocId(_) => MPTCP_PM_ATTR_LOC_ID,
             Self::Other(attr) => attr.kind(),
         }
     }
@@ -58,13 +119,16 @@ impl Nla for MptcpPathManagerAttr {
                 attrs.as_slice().emit_nested(out)?
             }
             Self::Limits(attr) => attr.emit_value(out)?,
+            Self::Token(v) => append_u32(out, *v),
+            Self::LocId(v) => out.push(*v),
             Self::Other(attr) => append_bytes(out, attr.value()),
         }
         Ok(())
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Clone)]
+#[derive(Debug, Default, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub struct MptcpPathManagerMessage {
     pub cmd: MptcpPathManagerCmd,
     pub nlas: Vec<MptcpPathManagerAttr>,
@@ -131,6 +195,14 @@ fn parse_nlas(buffer: &[u8]) -> Result<Vec<MptcpPathManagerAttr>, DecodeError> {
                 MptcpPathManagerLimitsAttr::parse(&nla)
                     .context("Failed to parse MPTCP_PM_ATTR_RCV_ADD_ADDRS")?,
             )),
+            MPTCP_PM_ATTR_TOKEN => nlas.push(MptcpPathManagerAttr::Token(
+                parse_u32(nla.value())
+                    .context("Failed to parse MPTCP_PM_ATTR_TOKEN")?,
+            )),
+            MPTCP_PM_ATTR_LOC_ID => nlas.push(MptcpPathManagerAttr::LocId(
+                parse_u8(nla.value())
+                    .context("Failed to parse MPTCP_PM_ATTR_LOC_ID")?,
+            )),
             _ => nlas.push(MptcpPathManagerAttr::Other(
                 DefaultNla::parse(&nla)
                     .context("invalid NLA (unknown kind)")?,
@@ -145,20 +217,9 @@ impl ParseableParametrized<[u8], GenlHeader> for MptcpPathManagerMessage {
         buffer: &[u8],
         header: GenlHeader,
     ) -> Result<Self, DecodeError> {
-        Ok(match header.cmd {
-            MPTCP_PM_CMD_GET_ADDR => Self {
-                cmd: MptcpPathManagerCmd::AddressGet,
-                nlas: parse_nlas(buffer)?,
-            },
-            MPTCP_PM_CMD_GET_LIMITS => Self {
-                cmd: MptcpPathManagerCmd::LimitsGet,
-                nlas: parse_nlas(buffer)?,
-            },
-            cmd => {
-                return Err(DecodeError::from(format!(
-                    "Unsupported mptcp reply command: {cmd}"
-                )))
-            }
+        Ok(Self {
+            cmd: header.cmd.into(),
+            nlas: parse_nlas(buffer)?,
         })
     }
 }

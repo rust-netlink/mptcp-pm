@@ -524,3 +524,25 @@ fn test_done_message_error_is_not_reported_as_bug() {
         Err(MptcpPathManagerError::NetlinkDumpError(-5))
     ));
 }
+
+#[test]
+fn test_top_level_token_and_loc_id_round_trip() {
+    let message = MptcpPathManagerMessage {
+        cmd: MptcpPathManagerCmd::Remove,
+        nlas: vec![
+            MptcpPathManagerAttr::Token(0x0102_0304),
+            MptcpPathManagerAttr::LocId(7),
+        ],
+    };
+    assert_eq!(message.nlas[0].kind(), 4);
+    assert_eq!(message.nlas[1].kind(), 5);
+    let mut raw = Vec::new();
+    GenlHeader {
+        cmd: message.cmd.into(),
+        version: MptcpPathManagerMessage::outbound_version(),
+    }
+    .emit(&mut raw)
+    .unwrap();
+    message.emit(&mut raw).unwrap();
+    assert_parse_and_emit(&raw, &message);
+}

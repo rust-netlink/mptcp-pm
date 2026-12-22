@@ -11,8 +11,9 @@ mod message;
 mod tests;
 
 pub use address::{
-    MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,
-    MptcpPathManagerAddressGetRequest, MptcpPathManagerAddressHandle,
+    MptcpAddressFamily, MptcpPathManagerAddressAttr,
+    MptcpPathManagerAddressFlags, MptcpPathManagerAddressGetRequest,
+    MptcpPathManagerAddressHandle,
 };
 #[cfg(any(feature = "tokio_socket", feature = "async_io_socket"))]
 pub use connection::new_connection;

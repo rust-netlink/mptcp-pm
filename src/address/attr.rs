@@ -24,6 +24,46 @@ const MPTCP_PM_ADDR_FLAG_FULLMESH: u32 = 1 << 3;
 const MPTCP_PM_ADDR_FLAG_IMPLICIT: u32 = 1 << 4;
 const MPTCP_PM_ADDR_FLAG_LAMINAR: u32 = 1 << 5;
 
+const AF_UNSPEC: u16 = 0;
+const AF_INET: u16 = 2;
+const AF_INET6: u16 = 10;
+
+/// Address family carried by `MPTCP_PM_ADDR_ATTR_FAMILY`.
+///
+/// The kernel currently uses only `AF_INET` and `AF_INET6`; unknown
+/// 16-bit values are retained for lossless round trips.
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default, Hash)]
+#[non_exhaustive]
+pub enum MptcpAddressFamily {
+    #[default]
+    Unspec,
+    Inet,
+    Inet6,
+    Other(u16),
+}
+
+impl From<u16> for MptcpAddressFamily {
+    fn from(value: u16) -> Self {
+        match value {
+            AF_UNSPEC => Self::Unspec,
+            AF_INET => Self::Inet,
+            AF_INET6 => Self::Inet6,
+            value => Self::Other(value),
+        }
+    }
+}
+
+impl From<MptcpAddressFamily> for u16 {
+    fn from(value: MptcpAddressFamily) -> Self {
+        match value {
+            MptcpAddressFamily::Unspec => AF_UNSPEC,
+            MptcpAddressFamily::Inet => AF_INET,
+            MptcpAddressFamily::Inet6 => AF_INET6,
+            MptcpAddressFamily::Other(value) => value,
+        }
+    }
+}
+
 bitflags! {
     /// Flags carried by `MPTCP_PM_ADDR_ATTR_FLAGS`.
     ///
@@ -56,7 +96,7 @@ impl From<MptcpPathManagerAddressFlags> for u32 {
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum MptcpPathManagerAddressAttr {
-    Family(u16),
+    Family(MptcpAddressFamily),
     Id(u8),
     Addr4(Ipv4Addr),
     Addr6(Ipv6Addr),
@@ -82,7 +122,8 @@ impl Nla for MptcpPathManagerAddressAttr {
 
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
-            Self::Family(d) | Self::Port(d) => append_u16(out, *d),
+            Self::Family(family) => append_u16(out, (*family).into()),
+            Self::Port(port) => append_u16(out, *port),
             Self::Addr4(i) => append_bytes(out, &i.octets()),
             Self::Addr6(i) => append_bytes(out, &i.octets()),
             Self::Id(d) => out.push(*d),
@@ -98,10 +139,11 @@ impl<'a> Parseable<NlaBuffer<'a>> for MptcpPathManagerAddressAttr {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
-            MPTCP_PM_ADDR_ATTR_FAMILY => {
-                let err_msg = format!("Invalid MPTCP_PM_ADDR_ATTR_FAMILY value {payload:?}");
-                Self::Family(parse_u16(payload).context(err_msg)?)
-            }
+            MPTCP_PM_ADDR_ATTR_FAMILY => Self::Family(
+                parse_u16(payload)
+                    .context("Invalid MPTCP_PM_ADDR_ATTR_FAMILY value")?
+                    .into(),
+            ),
             MPTCP_PM_ADDR_ATTR_ID => {
                 Self::Id(parse_u8(payload).context("Invalid MPTCP_PM_ADDR_ATTR_ID value")?)
             }
@@ -170,5 +212,36 @@ mod tests {
             MptcpPathManagerAddressFlags::from_bits_retain(raw_value).bits(),
             raw_value
         );
+    }
+}
+
+#[cfg(test)]
+mod address_family_tests {
+    use super::*;
+
+    #[test]
+    fn test_address_family_conversions_preserve_unknown_values() {
+        assert_eq!(MptcpAddressFamily::from(0), MptcpAddressFamily::Unspec);
+        assert_eq!(MptcpAddressFamily::from(2), MptcpAddressFamily::Inet);
+        assert_eq!(MptcpAddressFamily::from(10), MptcpAddressFamily::Inet6);
+        assert_eq!(
+            MptcpAddressFamily::from(0x1234),
+            MptcpAddressFamily::Other(0x1234)
+        );
+        assert_eq!(u16::from(MptcpAddressFamily::Unspec), 0);
+        assert_eq!(u16::from(MptcpAddressFamily::Inet), 2);
+        assert_eq!(u16::from(MptcpAddressFamily::Inet6), 10);
+        assert_eq!(u16::from(MptcpAddressFamily::Other(0x1234)), 0x1234);
+    }
+
+    #[test]
+    fn test_unknown_address_family_round_trips() {
+        let attr = MptcpPathManagerAddressAttr::Family(
+            MptcpAddressFamily::Other(0x1234),
+        );
+        let mut raw = Vec::new();
+        attr.emit(&mut raw).unwrap();
+        let buf = NlaBuffer::new(&raw).unwrap();
+        assert_eq!(MptcpPathManagerAddressAttr::parse(&buf).unwrap(), attr);
     }
 }

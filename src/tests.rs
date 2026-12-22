@@ -6,9 +6,9 @@ use netlink_packet_core::{
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
 use crate::{
-    MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,
-    MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerLimitsAttr,
-    MptcpPathManagerMessage,
+    MptcpAddressFamily, MptcpPathManagerAddressAttr,
+    MptcpPathManagerAddressFlags, MptcpPathManagerAttr, MptcpPathManagerCmd,
+    MptcpPathManagerLimitsAttr, MptcpPathManagerMessage,
 };
 
 /// Parse a captured generic netlink message (generic netlink header followed
@@ -138,7 +138,7 @@ fn test_nlmon_get_addr_dump_reply_id1_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
             nlas: vec![MptcpPathManagerAttr::Address(vec![
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(1),
                 MptcpPathManagerAddressAttr::Flags(
@@ -164,7 +164,7 @@ fn test_nlmon_get_addr_dump_reply_id2_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
             nlas: vec![MptcpPathManagerAttr::Address(vec![
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(2),
                 MptcpPathManagerAddressAttr::Flags(
@@ -187,7 +187,7 @@ fn test_nlmon_get_addr_dump_reply_id3_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
             nlas: vec![MptcpPathManagerAttr::Address(vec![
-                MptcpPathManagerAddressAttr::Family(10),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet6),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(3),
                 MptcpPathManagerAddressAttr::Flags(
@@ -210,7 +210,7 @@ fn test_nlmon_get_addr_dump_reply_id4_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
             nlas: vec![MptcpPathManagerAttr::Address(vec![
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(12345),
                 MptcpPathManagerAddressAttr::Id(4),
                 MptcpPathManagerAddressAttr::Flags(
@@ -246,7 +246,7 @@ fn test_nlmon_get_addr_single_reply_round_trip() {
         &MptcpPathManagerMessage {
             cmd: MptcpPathManagerCmd::AddressGet,
             nlas: vec![MptcpPathManagerAttr::Address(vec![
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Port(0),
                 MptcpPathManagerAddressAttr::Id(1),
                 MptcpPathManagerAddressAttr::Flags(
@@ -269,7 +269,7 @@ fn test_addr_remote_is_nested_and_round_trips() {
     let message = MptcpPathManagerMessage {
         cmd: MptcpPathManagerCmd::LimitsGet,
         nlas: vec![MptcpPathManagerAttr::AddrRemote(vec![
-            MptcpPathManagerAddressAttr::Family(2),
+            MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
             MptcpPathManagerAddressAttr::Id(7),
             MptcpPathManagerAddressAttr::Addr4("192.0.2.7".parse().unwrap()),
         ])],
@@ -304,7 +304,7 @@ fn test_nlmon_add_addr_id1_request_round_trip() {
                         | MptcpPathManagerAddressFlags::Laminar,
                 ),
                 MptcpPathManagerAddressAttr::IfIndex(1),
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Addr4(
                     "192.0.2.1".parse().unwrap(),
                 ),
@@ -326,7 +326,7 @@ fn test_nlmon_add_addr_id2_request_round_trip() {
                     MptcpPathManagerAddressFlags::Subflow
                         | MptcpPathManagerAddressFlags::Fullmesh,
                 ),
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Addr4(
                     "192.0.2.2".parse().unwrap(),
                 ),
@@ -348,7 +348,7 @@ fn test_nlmon_add_addr_id3_request_round_trip() {
                     MptcpPathManagerAddressFlags::Signal
                         | MptcpPathManagerAddressFlags::Laminar,
                 ),
-                MptcpPathManagerAddressAttr::Family(10),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet6),
                 MptcpPathManagerAddressAttr::Addr6(
                     "2001:db8::1".parse().unwrap(),
                 ),
@@ -370,7 +370,7 @@ fn test_nlmon_add_addr_id4_request_round_trip() {
                     MptcpPathManagerAddressFlags::Signal,
                 ),
                 MptcpPathManagerAddressAttr::Port(12345),
-                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Family(MptcpAddressFamily::Inet),
                 MptcpPathManagerAddressAttr::Addr4(
                     "192.0.2.3".parse().unwrap(),
                 ),

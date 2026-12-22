@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, Nla, ParseableParametrized, NLA_F_NESTED};
+use netlink_packet_core::{
+    DefaultNla, Emitable, Nla, ParseableParametrized, NLA_F_NESTED,
+};
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
 use crate::{
     MptcpPathManagerAddressAttr, MptcpPathManagerAddressFlags,
-    MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerMessage,
+    MptcpPathManagerAttr, MptcpPathManagerCmd, MptcpPathManagerLimitsAttr,
+    MptcpPathManagerMessage,
 };
 
 /// Parse a captured generic netlink message (generic netlink header followed
@@ -72,6 +75,47 @@ const NLMON_GET_ADDR_ID4_REPLY: &[u8] = &[
 const NLMON_GET_ADDR_SINGLE_REQUEST: &[u8] = &[
     0x03, 0x01, 0x00, 0x00, 0x0c, 0x00, 0x01, 0x80, 0x05, 0x00, 0x02, 0x00,
     0x01, 0x00, 0x00, 0x00,
+];
+
+const NLMON_ADD_ADDR_ID1_REQUEST: &[u8] = &[
+    0x01, 0x01, 0x00, 0x00, 0x2c, 0x00, 0x01, 0x80, 0x05, 0x00, 0x02, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x08, 0x00, 0x06, 0x00, 0x27, 0x00, 0x00, 0x00,
+    0x08, 0x00, 0x07, 0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00,
+    0x02, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0xc0, 0x00, 0x02, 0x01,
+];
+
+const NLMON_ADD_ADDR_ID2_REQUEST: &[u8] = &[
+    0x01, 0x01, 0x00, 0x00, 0x24, 0x00, 0x01, 0x80, 0x05, 0x00, 0x02, 0x00,
+    0x02, 0x00, 0x00, 0x00, 0x08, 0x00, 0x06, 0x00, 0x0a, 0x00, 0x00, 0x00,
+    0x06, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00,
+    0xc0, 0x00, 0x02, 0x02,
+];
+
+const NLMON_ADD_ADDR_ID3_REQUEST: &[u8] = &[
+    0x01, 0x01, 0x00, 0x00, 0x30, 0x00, 0x01, 0x80, 0x05, 0x00, 0x02, 0x00,
+    0x03, 0x00, 0x00, 0x00, 0x08, 0x00, 0x06, 0x00, 0x21, 0x00, 0x00, 0x00,
+    0x06, 0x00, 0x01, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x14, 0x00, 0x04, 0x00,
+    0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x01,
+];
+
+const NLMON_ADD_ADDR_ID4_REQUEST: &[u8] = &[
+    0x01, 0x01, 0x00, 0x00, 0x2c, 0x00, 0x01, 0x80, 0x05, 0x00, 0x02, 0x00,
+    0x04, 0x00, 0x00, 0x00, 0x08, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x06, 0x00, 0x05, 0x00, 0x39, 0x30, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00,
+    0x02, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0xc0, 0x00, 0x02, 0x03,
+];
+
+const NLMON_SET_LIMITS_REQUEST: &[u8] = &[
+    0x05, 0x01, 0x00, 0x00, 0x08, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x08, 0x00, 0x03, 0x00, 0x04, 0x00, 0x00, 0x00,
+];
+
+const NLMON_GET_LIMITS_REQUEST: &[u8] = &[0x06, 0x01, 0x00, 0x00];
+
+const NLMON_GET_LIMITS_REPLY: &[u8] = &[
+    0x06, 0x01, 0x00, 0x00, 0x08, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x08, 0x00, 0x03, 0x00, 0x04, 0x00, 0x00, 0x00,
 ];
 
 #[cfg(not(target_endian = "big"))]
@@ -242,4 +286,190 @@ fn test_addr_remote_is_nested_and_round_trips() {
     )
     .unwrap();
     assert_eq!(parsed, message);
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_add_addr_id1_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_ADD_ADDR_ID1_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::AddressAdd,
+            nlas: vec![MptcpPathManagerAttr::Address(vec![
+                MptcpPathManagerAddressAttr::Id(1),
+                MptcpPathManagerAddressAttr::Flags(
+                    MptcpPathManagerAddressFlags::Signal
+                        | MptcpPathManagerAddressFlags::Subflow
+                        | MptcpPathManagerAddressFlags::Backup
+                        | MptcpPathManagerAddressFlags::Laminar,
+                ),
+                MptcpPathManagerAddressAttr::IfIndex(1),
+                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Addr4(
+                    "192.0.2.1".parse().unwrap(),
+                ),
+            ])],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_add_addr_id2_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_ADD_ADDR_ID2_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::AddressAdd,
+            nlas: vec![MptcpPathManagerAttr::Address(vec![
+                MptcpPathManagerAddressAttr::Id(2),
+                MptcpPathManagerAddressAttr::Flags(
+                    MptcpPathManagerAddressFlags::Subflow
+                        | MptcpPathManagerAddressFlags::Fullmesh,
+                ),
+                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Addr4(
+                    "192.0.2.2".parse().unwrap(),
+                ),
+            ])],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_add_addr_id3_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_ADD_ADDR_ID3_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::AddressAdd,
+            nlas: vec![MptcpPathManagerAttr::Address(vec![
+                MptcpPathManagerAddressAttr::Id(3),
+                MptcpPathManagerAddressAttr::Flags(
+                    MptcpPathManagerAddressFlags::Signal
+                        | MptcpPathManagerAddressFlags::Laminar,
+                ),
+                MptcpPathManagerAddressAttr::Family(10),
+                MptcpPathManagerAddressAttr::Addr6(
+                    "2001:db8::1".parse().unwrap(),
+                ),
+            ])],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_add_addr_id4_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_ADD_ADDR_ID4_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::AddressAdd,
+            nlas: vec![MptcpPathManagerAttr::Address(vec![
+                MptcpPathManagerAddressAttr::Id(4),
+                MptcpPathManagerAddressAttr::Flags(
+                    MptcpPathManagerAddressFlags::Signal,
+                ),
+                MptcpPathManagerAddressAttr::Port(12345),
+                MptcpPathManagerAddressAttr::Family(2),
+                MptcpPathManagerAddressAttr::Addr4(
+                    "192.0.2.3".parse().unwrap(),
+                ),
+            ])],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_set_limits_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_SET_LIMITS_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::LimitsSet,
+            nlas: vec![
+                MptcpPathManagerAttr::Limits(
+                    MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
+                ),
+                MptcpPathManagerAttr::Limits(
+                    MptcpPathManagerLimitsAttr::Subflows(4),
+                ),
+            ],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_get_limits_request_round_trip() {
+    assert_parse_and_emit(
+        NLMON_GET_LIMITS_REQUEST,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::LimitsGet,
+            nlas: vec![],
+        },
+    );
+}
+
+#[cfg(not(target_endian = "big"))]
+#[test]
+fn test_nlmon_get_limits_reply_round_trip() {
+    assert_parse_and_emit(
+        NLMON_GET_LIMITS_REPLY,
+        &MptcpPathManagerMessage {
+            cmd: MptcpPathManagerCmd::LimitsGet,
+            nlas: vec![
+                MptcpPathManagerAttr::Limits(
+                    MptcpPathManagerLimitsAttr::RcvAddAddrs(2),
+                ),
+                MptcpPathManagerAttr::Limits(
+                    MptcpPathManagerLimitsAttr::Subflows(4),
+                ),
+            ],
+        },
+    );
+}
+
+#[test]
+fn test_command_from_u8_preserves_unknown_values() {
+    for cmd in [
+        MptcpPathManagerCmd::Unspec,
+        MptcpPathManagerCmd::AddressAdd,
+        MptcpPathManagerCmd::AddressDel,
+        MptcpPathManagerCmd::AddressGet,
+        MptcpPathManagerCmd::AddressFlush,
+        MptcpPathManagerCmd::LimitsSet,
+        MptcpPathManagerCmd::LimitsGet,
+        MptcpPathManagerCmd::FlagsSet,
+        MptcpPathManagerCmd::Announce,
+        MptcpPathManagerCmd::Remove,
+        MptcpPathManagerCmd::SubflowCreate,
+        MptcpPathManagerCmd::SubflowDestroy,
+    ] {
+        assert_eq!(MptcpPathManagerCmd::from(u8::from(cmd)), cmd);
+    }
+    assert_eq!(
+        MptcpPathManagerCmd::from(42),
+        MptcpPathManagerCmd::Other(42)
+    );
+    assert_eq!(u8::from(MptcpPathManagerCmd::Other(42)), 42);
+}
+
+#[test]
+fn test_unknown_command_and_attribute_round_trip() {
+    let message = MptcpPathManagerMessage {
+        cmd: MptcpPathManagerCmd::Other(42),
+        nlas: vec![MptcpPathManagerAttr::Other(DefaultNla::new(
+            99,
+            vec![1, 2, 3, 4],
+        ))],
+    };
+    let mut raw = Vec::new();
+    GenlHeader {
+        cmd: 42,
+        version: MptcpPathManagerMessage::outbound_version(),
+    }
+    .emit(&mut raw)
+    .unwrap();
+    message.emit(&mut raw).unwrap();
+    assert_parse_and_emit(&raw, &message);
 }

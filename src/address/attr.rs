@@ -54,6 +54,7 @@ impl From<MptcpPathManagerAddressFlags> for u32 {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum MptcpPathManagerAddressAttr {
     Family(u16),
     Id(u8),

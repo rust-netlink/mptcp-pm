@@ -9,6 +9,7 @@ const MPTCP_PM_ATTR_RCV_ADD_ADDRS: u16 = 2;
 const MPTCP_PM_ATTR_SUBFLOWS: u16 = 3;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum MptcpPathManagerLimitsAttr {
     RcvAddAddrs(u32),
     Subflows(u32),

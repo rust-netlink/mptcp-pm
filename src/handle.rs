@@ -2,7 +2,9 @@
 
 use futures::{future::Either, FutureExt, Stream, StreamExt, TryStream};
 use genetlink::{GenetlinkError, GenetlinkHandle};
-use netlink_packet_core::{NetlinkMessage, NLM_F_DUMP, NLM_F_REQUEST};
+use netlink_packet_core::{
+    NetlinkMessage, NLM_F_ACK, NLM_F_DUMP, NLM_F_REQUEST,
+};
 use netlink_packet_generic::GenlMessage;
 
 use crate::{
@@ -62,7 +64,18 @@ pub(crate) async fn mptcp_execute(
 > {
     let nl_header_flags = match mptcp_msg.cmd {
         MptcpPathManagerCmd::AddressGet => NLM_F_REQUEST | NLM_F_DUMP,
-        MptcpPathManagerCmd::LimitsGet => NLM_F_REQUEST,
+        MptcpPathManagerCmd::AddressAdd
+        | MptcpPathManagerCmd::AddressDel
+        | MptcpPathManagerCmd::AddressFlush
+        | MptcpPathManagerCmd::LimitsSet
+        | MptcpPathManagerCmd::FlagsSet
+        | MptcpPathManagerCmd::Announce
+        | MptcpPathManagerCmd::Remove
+        | MptcpPathManagerCmd::SubflowCreate
+        | MptcpPathManagerCmd::SubflowDestroy => NLM_F_REQUEST | NLM_F_ACK,
+        MptcpPathManagerCmd::LimitsGet
+        | MptcpPathManagerCmd::Unspec
+        | MptcpPathManagerCmd::Other(_) => NLM_F_REQUEST,
     };
 
     let mut nl_msg = NetlinkMessage::from(GenlMessage::from_payload(mptcp_msg));

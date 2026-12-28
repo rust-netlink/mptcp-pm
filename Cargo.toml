@@ -24,7 +24,6 @@ async_io_socket = ["netlink-proto/async_io_socket", "genetlink/async_io_socket"]
 bitflags = "2"
 futures = "0.3.17"
 log = "0.4.14"
-thiserror = "1.0.29"
 tokio = { version = "1.0.1", features = ["rt"], optional = true }
 genetlink = { default-features = false, version = "1.0.0-rc4" }
 libc = "0.2"
